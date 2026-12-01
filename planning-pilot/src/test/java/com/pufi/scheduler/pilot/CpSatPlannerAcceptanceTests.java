@@ -1,0 +1,210 @@
+package com.pufi.scheduler.pilot;
+
+import com.google.ortools.sat.CpSolverStatus;
+import com.pufi.scheduler.pilot.PlanningProblem.Employee;
+import com.pufi.scheduler.pilot.PlanningProblem.Placement;
+import java.io.IOException;
+import java.io.InputStream;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class CpSatPlannerAcceptanceTests {
+
+    private final JsonMapper json = JsonMapper.builder().build();
+    private final CpSatPlanner planner = new CpSatPlanner();
+    private static final Duration SOLVE_LIMIT = Duration.ofSeconds(10);
+
+    @Test
+    void solvesTheSameSyntheticMonthUnderTwoProfiles() throws IOException {
+        for (String file : List.of("noc-strict.json", "noc-preferred-rest.json")) {
+            PlanningProblem problem = load(file);
+            CpSatPlanner.Result result = planner.solve(problem, SOLVE_LIMIT);
+            assertFeasible(result);
+
+            var placements = result.placements();
+            assertTrue(placements.containsAll(problem.fixed().stream()
+                    .filter(fixed -> YearMonth.from(fixed.date()).equals(problem.month())).toList()));
+            assertTrue(placements.stream().allMatch(row -> YearMonth.from(row.date()).equals(problem.month())));
+            assertFalse(placements.stream().anyMatch(row -> row.employeeId().equals("E02")
+                    && row.date().equals(date(4)) && !row.shiftCode().equals("SZ")));
+
+            int minimumDay = problem.profile().holidayOverridesWeekend() ? 2 : 1;
+            assertTrue(coverage(problem, placements, date(14), ShiftType.Period.DAY) >= minimumDay);
+            assertTrue(coverage(problem, placements, date(14), ShiftType.Period.NIGHT) >= 1);
+            for (int day = 1; day <= problem.month().lengthOfMonth(); day++) {
+                assertTrue(coverage(problem, placements, date(day), ShiftType.Period.DAY) >= 1);
+                assertTrue(coverage(problem, placements, date(day), ShiftType.Period.NIGHT) >= 1);
+            }
+            assertTrue(placements.contains(new Placement("E01", date(7), "x")));
+            assertTrue(coverage(problem, List.of(new Placement("E01", date(7), "x")), date(7), ShiftType.Period.DAY) > 0);
+            assertTrue(coverage(problem, List.of(new Placement("E01", date(7), "x")), date(7), ShiftType.Period.NIGHT) > 0);
+            assertTrue(placements.stream().allMatch(row -> {
+                ShiftType shift = shift(problem, row.shiftCode());
+                return !shift.kind().timed() || problem.employees().stream()
+                        .anyMatch(employee -> employee.id().equals(row.employeeId()) && employee.canWork(shift));
+            }));
+
+            ShiftType longStandby = shift(problem, "xk");
+            assertEquals(0, longStandby.creditedMinutes());
+            assertEquals(1440, longStandby.standbyMinutes());
+        }
+    }
+
+    @Test
+    void strictProfileUsesFixedPreviousMonthWorkAndBothFollowingDays() throws IOException {
+        PlanningProblem problem = load("noc-strict.json");
+        CpSatPlanner.Result result = planner.solve(problem, SOLVE_LIMIT);
+        assertFeasible(result);
+        assertFalse(result.placements().stream().anyMatch(row -> row.employeeId().equals("E01")
+                && Set.of(date(1), date(2)).contains(row.date())));
+        assertFalse(result.placements().stream().anyMatch(row -> row.employeeId().equals("E04")
+                && Set.of(date(14), date(15)).contains(row.date())));
+    }
+
+    @Test
+    void secondDayAfterStandbyCanBeForbiddenOrPenalizedByProfile() throws IOException {
+        Placement afterStandby = new Placement("E04", date(15), "n");
+        PlanningProblem strict = withFixed(load("noc-strict.json"), afterStandby);
+        assertInfeasible(planner.solve(strict, SOLVE_LIMIT));
+
+        PlanningProblem preferred = withFixed(load("noc-preferred-rest.json"), afterStandby);
+        CpSatPlanner.Result result = planner.solve(preferred, SOLVE_LIMIT);
+        assertFeasible(result);
+        assertTrue(result.placements().contains(afterStandby));
+        assertTrue(result.penalty() >= preferred.profile().calendarRest().policy().weight());
+    }
+
+    @Test
+    void fixedSundaysAllowOneFreeSundayButRuleOutTwo() throws IOException {
+        Placement[] workedSundays = {new Placement("E03", date(7), "n"),
+                new Placement("E03", date(14), "n"), new Placement("E03", date(21), "n")};
+        assertInfeasible(planner.solve(withFixed(load("noc-strict.json"), workedSundays), SOLVE_LIMIT));
+        assertFeasible(planner.solve(withFixed(load("noc-preferred-rest.json"), workedSundays), SOLVE_LIMIT));
+    }
+
+    @Test
+    void ineligibleFixedStandbyIsReportedAsInfeasible() throws IOException {
+        PlanningProblem original = load("noc-strict.json");
+        List<Employee> employees = new ArrayList<>(original.employees());
+        employees.add(new Employee("E07", Set.of("xk"), false));
+        PlanningProblem problem = new PlanningProblem(original.month(), original.zone(), original.profile(), employees,
+                original.shiftTypes(), original.holidays(), Set.of(new Placement("E07", date(16), "xk")));
+
+        assertInfeasible(planner.solve(problem, SOLVE_LIMIT));
+    }
+
+    @Test
+    void elapsedRestUsesTheEndOfAnOvernightShift() throws IOException {
+        PlanningProblem original = load("noc-preferred-rest.json");
+        PlanningProblem shortGap = withFixed(original,
+                new Placement("E03", date(3), "é"), new Placement("E03", date(4), "8"));
+        assertInfeasible(planner.solve(shortGap, SOLVE_LIMIT));
+
+        RuleProfile before = original.profile();
+        RuleProfile restOff = new RuleProfile(before.id(), before.staffingMinimums(), before.holidayOverridesWeekend(),
+                new RuleProfile.ElapsedRest(new RuleProfile.Policy(RuleProfile.Mode.OFF, 0), 480, Set.of(ShiftType.Kind.WORK)),
+                before.calendarRest(), before.sundayRest());
+        PlanningProblem withoutRest = new PlanningProblem(shortGap.month(), shortGap.zone(), restOff,
+                shortGap.employees(), shortGap.shiftTypes(), shortGap.holidays(), shortGap.fixed());
+        assertFeasible(planner.solve(withoutRest, SOLVE_LIMIT));
+    }
+
+    @Test
+    void fixedWorkInTheFollowingMonthCanMakeAnOvernightPlacementInfeasible() throws IOException {
+        PlanningProblem original = load("noc-preferred-rest.json");
+        PlanningProblem conflict = withFixed(original, new Placement("E03", date(28), "é"),
+                new Placement("E03", LocalDate.of(2027, 3, 1), "8"));
+        assertInfeasible(planner.solve(conflict, SOLVE_LIMIT));
+    }
+
+    @Test
+    void holidayPrecedenceCanMakeTheSameStaffingDemandFeasibleOrInfeasible() throws IOException {
+        PlanningProblem original = load("noc-strict.json");
+        var onlyEmployee = new Employee("E01", Set.of("n", "COUNTED-STANDBY"), true);
+        // Expose the double-counting edge case with two non-overlapping assignments on one roster date.
+        var countedStandby = new ShiftType("COUNTED-STANDBY", ShiftType.Kind.STANDBY,
+                LocalTime.of(20, 0), LocalTime.of(8, 0), 1, 0, 720, ShiftType.Location.NONE,
+                Set.of(ShiftType.Period.DAY));
+        RuleProfile before = original.profile();
+        var off = new RuleProfile.Policy(RuleProfile.Mode.OFF, 0);
+        var minimums = Map.of(RuleProfile.DayType.HOLIDAY, Map.of(ShiftType.Period.DAY, 2),
+                RuleProfile.DayType.WEEKEND, Map.of(ShiftType.Period.DAY, 1));
+        for (boolean preferHoliday : List.of(true, false)) {
+            RuleProfile profile = new RuleProfile(before.id(), minimums, preferHoliday,
+                    new RuleProfile.ElapsedRest(off, 0, Set.of()),
+                    new RuleProfile.CalendarRest(off, 0, Set.of(), Set.of()),
+                    new RuleProfile.SundayRest(off, 0, false, true));
+            PlanningProblem problem = new PlanningProblem(original.month(), original.zone(), profile,
+                    List.of(onlyEmployee), List.of(shift(original, "n"), countedStandby), original.holidays(), Set.of());
+            CpSatPlanner.Result result = planner.solve(problem, SOLVE_LIMIT);
+            if (preferHoliday) {
+                assertInfeasible(result);
+            } else {
+                assertFeasible(result);
+                assertEquals(1, coverage(problem, result.placements(), date(14), ShiftType.Period.DAY));
+            }
+        }
+    }
+
+    private PlanningProblem load(String profileName) throws IOException {
+        PilotData data = read("noc-month.json", PilotData.class);
+        return new PlanningProblem(data.month(), data.zone(), read(profileName, RuleProfile.class), data.employees(),
+                data.shiftTypes(), data.holidays(), data.fixed());
+    }
+
+    private <T> T read(String file, Class<T> type) throws IOException {
+        try (InputStream input = getClass().getResourceAsStream("/" + file)) {
+            if (input == null) throw new IOException("Missing sample configuration: " + file);
+            return json.readValue(input, type);
+        }
+    }
+
+    private static PlanningProblem withFixed(PlanningProblem problem, Placement... added) {
+        Set<Placement> fixed = new HashSet<>(problem.fixed());
+        fixed.addAll(List.of(added));
+        return new PlanningProblem(problem.month(), problem.zone(), problem.profile(), problem.employees(),
+                problem.shiftTypes(), problem.holidays(), fixed);
+    }
+
+    private static long coverage(PlanningProblem problem, List<Placement> placements,
+                                 LocalDate date, ShiftType.Period period) {
+        return placements.stream().filter(row -> row.date().equals(date))
+                .filter(row -> shift(problem, row.shiftCode()).coverage().contains(period))
+                .map(Placement::employeeId).distinct().count();
+    }
+
+    private static ShiftType shift(PlanningProblem problem, String code) {
+        return problem.shiftTypes().stream().filter(shift -> shift.code().equals(code)).findFirst().orElseThrow();
+    }
+
+    private static LocalDate date(int day) {
+        return LocalDate.of(2027, 2, day);
+    }
+
+    private static void assertFeasible(CpSatPlanner.Result result) {
+        assertTrue(result.status() == CpSolverStatus.OPTIMAL || result.status() == CpSolverStatus.FEASIBLE,
+                result.status()::name);
+    }
+
+    private static void assertInfeasible(CpSatPlanner.Result result) {
+        assertEquals(CpSolverStatus.INFEASIBLE, result.status());
+        assertTrue(result.placements().isEmpty());
+    }
+
+    private record PilotData(YearMonth month, ZoneId zone, Set<LocalDate> holidays, List<Employee> employees,
+                             List<ShiftType> shiftTypes, Set<Placement> fixed) {}
+}

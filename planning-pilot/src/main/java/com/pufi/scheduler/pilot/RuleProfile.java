@@ -1,0 +1,58 @@
+package com.pufi.scheduler.pilot;
+
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+
+public record RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>> staffingMinimums,
+                          boolean holidayOverridesWeekend, ElapsedRest elapsedRest, CalendarRest calendarRest,
+                          SundayRest sundayRest) {
+
+    public RuleProfile {
+        if (id == null || id.isBlank()) throw new IllegalArgumentException("Profile ID is required");
+        staffingMinimums = staffingMinimums.entrySet().stream().collect(java.util.stream.Collectors.toUnmodifiableMap(
+                Map.Entry::getKey, entry -> Map.copyOf(entry.getValue())));
+        if (staffingMinimums.values().stream().flatMap(map -> map.values().stream()).anyMatch(value -> value < 0)) {
+            throw new IllegalArgumentException("Staffing minimums cannot be negative");
+        }
+        Objects.requireNonNull(elapsedRest);
+        Objects.requireNonNull(calendarRest);
+        Objects.requireNonNull(sundayRest);
+    }
+
+    public enum DayType { WEEKDAY, WEEKEND, HOLIDAY }
+    public enum Mode { OFF, REQUIRED, PREFERRED }
+
+    public record Policy(Mode mode, int weight) {
+        public Policy {
+            Objects.requireNonNull(mode);
+            if (mode == Mode.PREFERRED ? weight < 1 : weight != 0) {
+                throw new IllegalArgumentException("Only a preference has a positive weight");
+            }
+        }
+    }
+
+    public record ElapsedRest(Policy policy, int minimumMinutes, Set<ShiftType.Kind> kinds) {
+        public ElapsedRest {
+            Objects.requireNonNull(policy);
+            if (minimumMinutes < 0) throw new IllegalArgumentException("Rest cannot be negative");
+            kinds = Set.copyOf(kinds);
+        }
+    }
+
+    public record CalendarRest(Policy policy, int days, Set<String> triggerCodes, Set<ShiftType.Kind> blockedKinds) {
+        public CalendarRest {
+            Objects.requireNonNull(policy);
+            if (days < 0) throw new IllegalArgumentException("Calendar rest cannot be negative");
+            triggerCodes = Set.copyOf(triggerCodes);
+            blockedKinds = Set.copyOf(blockedKinds);
+        }
+    }
+
+    public record SundayRest(Policy policy, int minimum, boolean standbyPreventsRest, boolean vacationCountsAsRest) {
+        public SundayRest {
+            Objects.requireNonNull(policy);
+            if (minimum < 0 || minimum > 5) throw new IllegalArgumentException("Sunday minimum must be 0–5");
+        }
+    }
+}

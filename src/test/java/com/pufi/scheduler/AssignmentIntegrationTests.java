@@ -177,6 +177,31 @@ class AssignmentIntegrationTests {
     }
 
     @Test
+    void clearsAllLayersAndMarkersOnlyInTheRequestedMonth() throws Exception {
+        Employee secondEmployee = employees.save(new Employee("Second month-clear employee", List.of(), 16));
+        Assignment earlier = assignments.save(new Assignment(employee, "2040-01-31", LAYER_NORMAL, normal));
+        Assignment later = assignments.save(new Assignment(secondEmployee, "2040-03-01", LAYER_NORMAL, normal));
+        Assignment otherYear = assignments.save(new Assignment(employee, "2041-02-01", LAYER_NORMAL, normal));
+        assignments.save(new Assignment(employee, "2040-02-01", LAYER_NORMAL, normal));
+        assignments.save(new Assignment(employee, "2040-02-01", LAYER_STANDBY, standby));
+        assignments.save(new Assignment(secondEmployee, "2040-02-28", LAYER_NORMAL, unavailable));
+        assignments.save(new Assignment(secondEmployee, "2040-02-29", LAYER_NORMAL, vacation));
+
+        mvc.perform(delete("/assignments/month").param("year", "2040").param("month", "13"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(delete("/assignments/month").param("year", "2040").param("month", "2"))
+                .andExpect(status().isOk())
+                .andExpect(content().string("4"));
+
+        assertEquals(List.of(earlier.getId(), otherYear.getId()), assignments.findByEmployee(employee).stream()
+                .map(Assignment::getId).sorted().toList());
+        assertEquals(List.of(later.getId()), assignments.findByEmployee(secondEmployee).stream()
+                .map(Assignment::getId).toList());
+        assertTrue(employees.existsById(secondEmployee.getId()));
+        assertTrue(shiftTypes.existsById(vacation.getId()));
+    }
+
+    @Test
     void databaseRejectsDuplicateAssignmentsInEitherLayer() throws Exception {
         save(LAST_DAY_OF_MONTH, LAYER_NORMAL, normal, "CREATED");
         save(LAST_DAY_OF_MONTH, LAYER_STANDBY, standby, "CREATED");

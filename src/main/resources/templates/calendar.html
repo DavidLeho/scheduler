@@ -93,7 +93,14 @@
                 </a>
             </div>
 
-            <div class="schedule-header-right"></div>
+            <div class="schedule-header-right">
+                <button type="button" class="month-button" id="schedulePlanningButton"
+                        th:attr="data-year=${year},data-month=${month}">Automatikus beosztás</button>
+                <button type="button" class="month-button calendar-month-clear" id="calendarMonthClearButton"
+                        th:attr="data-year=${year},data-month=${month},data-month-label=${year + '. ' + monthName}">
+                    Havi beosztás törlése
+                </button>
+            </div>
         </div>
     </header>
 
@@ -395,9 +402,26 @@
         </div>
     </section>
 
+    <dialog id="schedulePlanningDialog" class="schedule-planning-dialog"
+            aria-labelledby="schedulePlanningTitle" aria-describedby="schedulePlanningDescription">
+        <h2 id="schedulePlanningTitle">Automatikus beosztás előnézete</h2>
+        <p id="schedulePlanningDescription">Kezdeti javaslat. Mentés előtt nézd át a kiosztott műszakokat.</p>
+        <p id="schedulePlanningStatus" role="status"></p>
+        <div id="schedulePlanningList" class="schedule-planning-list" hidden>
+            <table>
+                <thead><tr><th scope="col">Dátum</th><th scope="col">Dolgozó</th><th scope="col">Műszak</th></tr></thead>
+                <tbody id="schedulePlanningRows"></tbody>
+            </table>
+        </div>
+        <form method="dialog" class="schedule-planning-actions">
+            <button type="submit" id="schedulePlanningDiscard" class="month-button" autofocus>Elvetés</button>
+            <button type="button" id="schedulePlanningApply" class="month-button" disabled>Elfogadás</button>
+        </form>
+    </dialog>
 </main>
 
 <script src="/theme.js"></script>
 <script src="/calendar.js"></script>
+<script src="/schedule-planning.js"></script>
 </body>
 </html>

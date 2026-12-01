@@ -1,0 +1,53 @@
+{
+  "id": "synthetic-noc-strict",
+  "staffingMinimums": {
+    "WEEKDAY": {
+      "DAY": 1,
+      "NIGHT": 1
+    },
+    "WEEKEND": {
+      "DAY": 1,
+      "NIGHT": 1
+    },
+    "HOLIDAY": {
+      "DAY": 2,
+      "NIGHT": 1
+    }
+  },
+  "holidayOverridesWeekend": true,
+  "elapsedRest": {
+    "policy": {
+      "mode": "REQUIRED",
+      "weight": 0
+    },
+    "minimumMinutes": 480,
+    "kinds": [
+      "WORK"
+    ]
+  },
+  "calendarRest": {
+    "policy": {
+      "mode": "REQUIRED",
+      "weight": 0
+    },
+    "days": 2,
+    "triggerCodes": [
+      "x",
+      "xk",
+      "xho"
+    ],
+    "blockedKinds": [
+      "WORK",
+      "STANDBY"
+    ]
+  },
+  "sundayRest": {
+    "policy": {
+      "mode": "REQUIRED",
+      "weight": 0
+    },
+    "minimum": 2,
+    "standbyPreventsRest": true,
+    "vacationCountsAsRest": true
+  }
+}

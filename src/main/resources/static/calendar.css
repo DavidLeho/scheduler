@@ -45,7 +45,77 @@
 }
 
 .schedule-header-right {
-    min-width: 1px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.schedule-header-right .month-button.calendar-month-clear {
+    background: #632a38;
+    border: 1px solid #a75563;
+}
+
+.schedule-header-right .month-button.calendar-month-clear:hover {
+    background: #803547;
+}
+
+.calendar-month-clear:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.schedule-planning-dialog {
+    width: min(38rem, calc(100vw - 24px));
+    max-height: calc(100dvh - 24px);
+    padding: 20px;
+    border: 1px solid var(--panel-border-color);
+    border-radius: 12px;
+    background: #20252d;
+    color: var(--page-text);
+}
+
+.theme-colorful .schedule-planning-dialog {
+    border-color: rgb(var(--theme-highlight) / 0.55);
+    background: #151c2d;
+}
+
+.schedule-planning-dialog::backdrop {
+    background: rgb(0 0 0 / 0.6);
+}
+
+.schedule-planning-dialog h2 {
+    margin-bottom: 8px;
+}
+
+.schedule-planning-list {
+    max-height: min(50dvh, 24rem);
+    overflow: auto;
+}
+
+.schedule-planning-list table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.schedule-planning-list th,
+.schedule-planning-list td {
+    padding: 8px;
+    border-bottom: 1px solid var(--panel-border-color);
+    text-align: left;
+}
+
+.schedule-planning-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+.schedule-planning-actions button:disabled {
+    opacity: 0.5;
+    cursor: default;
 }
 
 .compact-month-button {
@@ -1333,7 +1403,7 @@ body.theme-colorful .summary-column-hide-button:hover {
     }
 
     .schedule-header-right {
-        display: none;
+        justify-content: center;
     }
 }
 

@@ -7,18 +7,26 @@ flowchart LR
     Browser["Browser: Thymeleaf HTML, CSS and JavaScript"]
     MVC["Spring MVC"]
     Calendar["CalendarController"]
+    Planning["SchedulePlanningController and service"]
+    Generator["ScheduleGenerator"]
+    Rules["AssignmentRule implementations"]
     Export["ExcelExportController"]
     Views["Thymeleaf templates"]
     Repos["Spring Data JPA repositories"]
     H2[("Embedded H2")]
     Browser -->|"Page, form or fetch request"| MVC
     MVC --> Calendar
+    MVC --> Planning
     MVC --> Export
     Calendar --> Views
     Views -->|"Rendered HTML"| Browser
     Calendar -->|"HTML, JSON, text or redirect"| Browser
     Export -->|"Apache POI workbook"| Browser
     Calendar --> Repos
+    Calendar --> Rules
+    Planning --> Repos
+    Planning --> Generator
+    Generator --> Rules
     Export --> Repos
     Repos -->|"Hibernate / JDBC"| H2
 ```
@@ -29,6 +37,7 @@ flowchart LR
 .
 ├── pom.xml, mvnw, mvnw.cmd, .mvn/wrapper/
 ├── src/main/java/com/pufi/scheduler/
+│   └── planning/                  preview, generator, and candidate rules
 ├── src/main/resources/
 │   ├── application.properties
 │   ├── assignment-constraints.sql
@@ -46,6 +55,8 @@ flowchart LR
 | --- | --- |
 | [SchedulerApplication](src/main/java/com/pufi/scheduler/SchedulerApplication.java) | Spring Boot entry point and component discovery. |
 | [CalendarController](src/main/java/com/pufi/scheduler/CalendarController.java) | Calendar and management models, startup seed records, form validation, assignment operations and rest rules, special-day toggles and default holiday persistence. It calls repositories directly. |
+| [SchedulePlanningController](src/main/java/com/pufi/scheduler/planning/SchedulePlanningController.java) and [SchedulePlanningService](src/main/java/com/pufi/scheduler/planning/SchedulePlanningService.java) | Read-only monthly preview and transactional application of a still-current proposal. |
+| [ScheduleGenerator](src/main/java/com/pufi/scheduler/planning/ScheduleGenerator.java) and `planning/rules/` | Deterministic candidate selection and independent rule checks against a planning context. The two-day rest rule is also used by manual assignment and shift catalog writes. |
 | [ExcelExportController](src/main/java/com/pufi/scheduler/ExcelExportController.java) | Reads four repositories and builds an OOXML attachment in memory with Apache POI. |
 | [H2ConsoleConfig](src/main/java/com/pufi/scheduler/H2ConsoleConfig.java) | Registers the H2 Jakarta servlet at `/h2-console/*`. |
 | `EmployeeRepository` | Employee CRUD, case-insensitive name checks and employee-level pessimistic lock for assignment writes. |
@@ -59,6 +70,7 @@ flowchart LR
 
 - [calendar.html](src/main/resources/templates/calendar.html) renders navigation, day headers, paired employee rows, shift picker options and summary columns. Assignment cells carry employee ID, date, layer and selected-month metadata.
 - [calendar.js](src/main/resources/static/calendar.js) loads assignments, associates each with a cell, sends writes and deletes, recomputes summaries and manages highlighting, holiday toggles, month selection and column preferences.
+- [schedule-planning.js](src/main/resources/static/schedule-planning.js) opens a preview dialog for the displayed month, renders suggestions and submits them only when accepted.
 - [manage.html](src/main/resources/templates/manage.html) renders employee, skill and shift-type forms and the Excel download link. Forms submit normally and receive flash feedback after redirect.
 - [base.css](src/main/resources/static/base.css) provides shared values and theme styles, while `calendar.css` and `manage.css` own page-specific layout. [theme.js](src/main/resources/static/theme.js) and early template scripts apply the theme using browser local storage. Column preferences are also local to the browser.
 
@@ -126,6 +138,9 @@ erDiagram
 | `GET /assignments` | None | JSON array of all assignments, projected through entity getters. |
 | `POST /assignments` | JSON `employeeId`, `date`, `shiftTypeId`, optional `assignmentLayer` | Text token such as `CREATED`, `UPDATED` or a validation result. |
 | `DELETE /assignments` | Query `employeeId`, `date`, optional `assignmentLayer` | Text `OK`, `NOT_FOUND` or `EMPLOYEE_NOT_FOUND`. |
+| `DELETE /assignments/month` | Displayed `year` and `month` | Number of deleted assignment rows, or `400` for an invalid month. |
+| `GET /schedule-planning/preview` | Visible `year` and `month` | JSON containing year, month, skipped-day count and suggested rows. |
+| `POST /schedule-planning/apply` | The preview JSON | `204` after an atomic insert, `409` if the proposal has changed or `400` for invalid input. |
 | `POST /special-days/toggle-holiday` | JSON `date` | Text `OK` after persistence. |
 | `POST /employees`, `/employees/update` | Form `name`, `vacationHours`, optional repeated `selectedSkills`, plus `id` for update | Management redirect with flash feedback. |
 | `POST /employees/delete` | Form `id` | Management redirect with flash feedback. |
@@ -180,7 +195,13 @@ sequenceDiagram
 
 ## Transactions and concurrency
 
+The planning preview reads assignments for the selected month and the two rest-context days on either side. It keeps candidate rows in memory. On apply, the service locks the proposed shift types and then employees in ID order, using the same lock order as manual assignment writes. It rebuilds the preview and saves only if the submitted proposal still matches the server result. Repeated or stale submissions do not overwrite assignments.
+
+The generator calls the injected `AssignmentRule` implementations for each candidate. Accepted candidates enter the context before later candidates are evaluated. To add a future rule that can reject a single placement, implement and test another `AssignmentRule`. A requirement that evaluates a completed plan, such as daily skill coverage, needs a separate validation phase. Future optimization can rank valid plans independently of candidate validation.
+
 Assignment POST and DELETE have controller-level `@Transactional` boundaries and pessimistically lock the affected employee. POST locks the selected shift type first to coordinate with updates to its hours. JPA flushes changes to an existing managed row at transaction completion. The database constraint also guards against duplicate tuples from other write paths.
+
+Monthly clearing locks employee rows in the same ID order as planning acceptance. One bulk delete targets the exact calendar dates of the selected month.
 
 Shift-type edits lock the type in a transaction. Promotion to 24 hours additionally locks the affected employees in ID order and validates both rest days before applying changes. Employee deletion and skill removal span multiple repository operations without a surrounding controller transaction. Export reads the repositories separately and has no guaranteed cross-sheet snapshot.
 

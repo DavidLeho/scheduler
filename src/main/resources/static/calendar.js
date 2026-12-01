@@ -1,6 +1,28 @@
 /* ---------- Schedule table assignment handling ---------- */
 
 const assignmentsByEmployee = new Map();
+const calendarMonthClearButton = document.getElementById("calendarMonthClearButton");
+
+calendarMonthClearButton.addEventListener("click", async () => {
+    const { year, month, monthLabel } = calendarMonthClearButton.dataset;
+    const confirmed = window.confirm(
+        `Biztosan törlöd az összes beosztást erre a hónapra: ${monthLabel}?\n\n`
+        + "Minden dolgozó normál és készenléti beosztása, valamint az SZ és a - jelölések is törlődnek. "
+        + "A művelet nem vonható vissza."
+    );
+    if (!confirmed) return;
+
+    calendarMonthClearButton.disabled = true;
+    try {
+        const params = new URLSearchParams({ year, month });
+        const response = await fetch(`/assignments/month?${params}`, { method: "DELETE" });
+        if (!response.ok) throw new Error("Monthly assignment deletion failed");
+        window.location.reload();
+    } catch (error) {
+        window.alert("Nem sikerült megerősíteni a törlést. Ellenőrizd a naptárat, mielőtt újra próbálkozol.");
+        calendarMonthClearButton.disabled = false;
+    }
+});
 
 function closeAllPickers() {
     document.querySelectorAll(".assignment-cell.open").forEach(cell => {

@@ -1,0 +1,144 @@
+package com.pufi.scheduler.pilot;
+
+import com.google.ortools.sat.BoolVar;
+import com.google.ortools.sat.CpModel;
+import com.google.ortools.sat.IntVar;
+import com.google.ortools.sat.LinearExpr;
+import com.google.ortools.sat.LinearExprBuilder;
+import com.google.ortools.sat.Literal;
+import com.pufi.scheduler.pilot.PlanningProblem.Employee;
+import com.pufi.scheduler.pilot.PlanningProblem.Placement;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.BiPredicate;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+final class PlanningModel {
+
+    final CpModel model = new CpModel();
+    final PlanningProblem problem;
+    final List<LocalDate> dates;
+    private final Map<Placement, Choice> choices = new LinkedHashMap<>();
+    private final LinearExprBuilder penalties = LinearExpr.newBuilder();
+    private boolean hasPenalties;
+
+    PlanningModel(PlanningProblem problem) {
+        this.problem = problem;
+        dates = problem.month().atDay(1).datesUntil(problem.month().atEndOfMonth().plusDays(1)).toList();
+        var employees = index(problem.employees(), Employee::id);
+        var shifts = index(problem.shiftTypes(), ShiftType::code);
+        if (!shifts.keySet().containsAll(problem.profile().calendarRest().triggerCodes())) {
+            throw new IllegalArgumentException("Profile references an unknown calendar-rest trigger");
+        }
+
+        for (LocalDate date : dates) {
+            for (Employee employee : problem.employees()) {
+                for (ShiftType shift : problem.shiftTypes()) {
+                    if (shift.kind().timed() && employee.canWork(shift)) {
+                        add(new Placement(employee.id(), date, shift.code()), shift);
+                    }
+                }
+            }
+        }
+        // Fixed placements beyond the solve month provide context to the same constraints.
+        for (Placement fixed : problem.fixed()) {
+            Employee employee = employees.get(fixed.employeeId());
+            ShiftType shift = shifts.get(fixed.shiftCode());
+            if (employee == null || shift == null) {
+                throw new IllegalArgumentException("Unknown employee or shift in fixed placement: " + fixed);
+            }
+
+            Choice choice = choices.get(fixed);
+            if (choice == null) {
+                choice = add(fixed, shift);
+            }
+            model.addEquality(choice.selected(), 1);
+            if (shift.kind().timed() && !employee.canWork(shift)) {
+                model.addEquality(choice.selected(), 0);
+            }
+        }
+
+        constrainPairs((first, second) ->
+                (first.date().equals(second.date()) && (first.standby() == second.standby()
+                        || !first.shift().kind().timed() || !second.shift().kind().timed()))
+                        || first.overlaps(second), new RuleProfile.Policy(RuleProfile.Mode.REQUIRED, 0), "overlap");
+    }
+
+    Collection<Choice> choices() {
+        return choices.values();
+    }
+
+    void constrainPairs(BiPredicate<Choice, Choice> conflicts, RuleProfile.Policy policy, String rule) {
+        if (policy.mode() == RuleProfile.Mode.OFF) return;
+
+        Map<String, List<Choice>> byEmployee = choices.values().stream()
+                .collect(Collectors.groupingBy(choice -> choice.placement().employeeId()));
+        for (List<Choice> employeeChoices : byEmployee.values()) {
+            for (int i = 0; i < employeeChoices.size(); i++) {
+                Choice first = employeeChoices.get(i);
+                for (int j = i + 1; j < employeeChoices.size(); j++) {
+                    Choice second = employeeChoices.get(j);
+                    if (conflicts.test(first, second)) {
+                        Literal[] selected = {first.selected(), second.selected()};
+                        limitWithPenalty(selected, 1, 1, policy, rule);
+                    }
+                }
+            }
+        }
+    }
+
+    void limitWithPenalty(Literal[] terms, int limit, int maximumViolation, RuleProfile.Policy policy, String name) {
+        if (policy.mode() == RuleProfile.Mode.REQUIRED) {
+            model.addLessOrEqual(LinearExpr.sum(terms), limit);
+        } else if (policy.mode() == RuleProfile.Mode.PREFERRED) {
+            IntVar violation = model.newIntVar(0, maximumViolation, name);
+            LinearExprBuilder expression = LinearExpr.newBuilder();
+            for (Literal term : terms) expression.add(term);
+            expression.addTerm(violation, -1);
+            model.addLessOrEqual(expression, limit);
+            penalties.addTerm(violation, policy.weight());
+            hasPenalties = true;
+        }
+    }
+
+    void setObjective() {
+        if (hasPenalties) model.minimize(penalties);
+    }
+
+    private Choice add(Placement placement, ShiftType shift) {
+        Instant start = null;
+        Instant end = null;
+        if (shift.kind().timed()) {
+            start = placement.date().atTime(shift.start()).atZone(problem.zone()).toInstant();
+            end = placement.date().plusDays(shift.endDayOffset()).atTime(shift.end()).atZone(problem.zone()).toInstant();
+            if (!start.isBefore(end)) throw new IllegalArgumentException("Empty shift interval: " + placement);
+        }
+        Choice choice = new Choice(placement, shift, model.newBoolVar("shift_" + choices.size()), start, end);
+        choices.put(placement, choice);
+        return choice;
+    }
+
+    private static <T> Map<String, T> index(List<T> values, Function<T, String> key) {
+        return values.stream().collect(Collectors.toMap(key, Function.identity()));
+    }
+
+    record Choice(Placement placement, ShiftType shift, BoolVar selected, Instant start, Instant end) {
+        LocalDate date() {
+            return placement.date();
+        }
+
+        boolean standby() {
+            return shift.kind() == ShiftType.Kind.STANDBY;
+        }
+
+        boolean overlaps(Choice other) {
+            return start != null && other.start != null && start.isBefore(other.end) && other.start.isBefore(end);
+        }
+    }
+}

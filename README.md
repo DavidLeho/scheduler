@@ -1,11 +1,13 @@
 # Scheduler
 
-Scheduler is a Hungarian-language web application for manually maintaining employee shift schedules. The calendar organizes assignments by employee and day, with separate normal and standby rows. The management page maintains the records used by the calendar.
+Scheduler is a Hungarian-language web application for maintaining employee shift schedules. The calendar organizes assignments by employee and day, with separate normal and standby rows. The management page maintains the records used by the calendar.
 
 ## Current features
 
 - Monthly calendar with previous and next month navigation and a month/year picker.
 - Per-cell assignment, replacement and clearing. The server checks layer compatibility and enforces two calendar days of rest after a 24-hour shift in either row.
+- An initial automatic scheduling preview for the displayed month, with explicit acceptance or discard.
+- Confirmed bulk clearing of the displayed month's assignments, including standby and vacation markers.
 - Employee, skill and shift-type management. Shift types carry hours and night, standby and home-office flags.
 - Default holidays for the years displayed, with manual holiday toggling.
 - Monthly hours, shift count, night hours, standby hours, home-office percentage and displayed vacation balance.
@@ -81,6 +83,7 @@ Use **Excel export** on the management page or open [the export endpoint](http:/
 
 - The default project configuration has no application login or authorization and enables the database console. Treat it as local development configuration.
 - The calendar fetches all assignments and matches them to visible cells in the browser.
+- Automatic scheduling is a demonstration that proposes at most one normal shift on a day without existing normal work. Staffing, skills coverage and workload balancing are outside this version.
 - Vacation remaining is a selected-month calculation against a stored base. A cumulative annual vacation ledger is absent.
 - Shift metadata is read from the current shift type, so catalog edits can alter historical display and totals.
 - The workbook is an export of four record sets. There is no import workflow or special-day worksheet.
@@ -91,5 +94,6 @@ Use **Excel export** on the management page or open [the export endpoint](http:/
 - [Architecture, schema and HTTP contracts](ARCHITECTURE.md)
 - [Implemented business rules](BUSINESS_RULES.md)
 - [Testing and QA](TESTING.md)
+- [Configurable planning pilot](planning-pilot/README.md)
 - [Prioritized technical backlog](TODO.md)
 - [Contributor instructions](AGENTS.md)

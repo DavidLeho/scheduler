@@ -1,5 +1,10 @@
 package com.pufi.scheduler;
 
+import com.pufi.scheduler.planning.PlanningContext;
+import com.pufi.scheduler.planning.ScheduleEntry;
+import com.pufi.scheduler.planning.rules.AssignmentRule.Violation;
+import com.pufi.scheduler.planning.rules.MandatoryRestRule;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.ui.Model;
@@ -9,6 +14,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -31,19 +37,22 @@ public class CalendarController {
     private final SkillRepository skillRepository;
     private final ShiftTypeRepository shiftTypeRepository;
     private final SpecialDayRepository specialDayRepository;
+    private final MandatoryRestRule mandatoryRestRule;
 
     public CalendarController(
             EmployeeRepository employeeRepository,
             AssignmentRepository assignmentRepository,
             SkillRepository skillRepository,
             ShiftTypeRepository shiftTypeRepository,
-            SpecialDayRepository specialDayRepository
+            SpecialDayRepository specialDayRepository,
+            MandatoryRestRule mandatoryRestRule
     ) {
         this.employeeRepository = employeeRepository;
         this.assignmentRepository = assignmentRepository;
         this.skillRepository = skillRepository;
         this.shiftTypeRepository = shiftTypeRepository;
         this.specialDayRepository = specialDayRepository;
+        this.mandatoryRestRule = mandatoryRestRule;
 
         if (skillRepository.count() == 0) {
             skillRepository.save(new Skill("A", "entry fragger"));
@@ -163,11 +172,12 @@ public class CalendarController {
             return "NORMAL_ONLY_ALLOWED_IN_NORMAL_ROW";
         }
 
-        RestConflict restViolation = findRestConflict(
+        Violation restViolation = findRestConflict(
                 employee,
                 LocalDate.parse(request.getDate()),
-                isRestMarker(requestedLayer, shiftType.getCode()),
-                Double.compare(shiftType.getHours(), 24) == 0
+                requestedLayer,
+                shiftType.getCode(),
+                shiftType.getHours()
         );
 
         if (restViolation != null) {
@@ -201,6 +211,23 @@ public class CalendarController {
     @ResponseBody
     public List<Assignment> getAssignments() {
         return assignmentRepository.findAll();
+    }
+
+    @DeleteMapping("/assignments/month")
+    @ResponseBody
+    @Transactional
+    public int deleteMonthAssignments(@RequestParam int year, @RequestParam int month) {
+        if (year < 1 || year > 9999 || month < 1 || month > 12) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid calendar month");
+        }
+        YearMonth selectedMonth = YearMonth.of(year, month);
+        List<String> dates = selectedMonth.atDay(1).datesUntil(selectedMonth.atEndOfMonth().plusDays(1))
+                .map(LocalDate::toString).toList();
+
+        // Use the same employee lock order as bulk planning before removing the month's rows.
+        employeeRepository.findAll().stream().map(Employee::getId).sorted()
+                .forEach(employeeRepository::findByIdForAssignmentWrite);
+        return assignmentRepository.deleteForDates(dates);
     }
 
     @DeleteMapping("/assignments")
@@ -743,13 +770,7 @@ public class CalendarController {
     }
 
     private boolean isSpecialShiftType(String code) {
-        if (code == null) {
-            return false;
-        }
-
-        String normalizedCode = code.trim().toUpperCase();
-
-        return normalizedCode.equals("SZ") || normalizedCode.equals("-");
+        return ScheduleEntry.isRestCode(code);
     }
 
     private List<String> getSkillNames() {
@@ -759,31 +780,23 @@ public class CalendarController {
                 .toList();
     }
 
-    private RestConflict findRestConflict(Employee employee, LocalDate date, boolean restMarker, boolean twentyFourHours) {
-        if (!restMarker) {
-            List<Assignment> previous = assignmentRepository.findByEmployeeAndAssignmentDateInOrderByAssignmentDateAscAssignmentLayerAsc(
-                    employee, List.of(date.minusDays(2).toString(), date.minusDays(1).toString())
-            );
-            for (Assignment assignment : previous) {
-                if (Double.compare(assignment.getHours(), 24) == 0
-                        && !isSpecialShiftType(assignment.getShiftCode())) {
-                    return new RestConflict(assignment, true);
-                }
-            }
+    private Violation findRestConflict(Employee employee, LocalDate date, String layer, String code, double hours) {
+        ScheduleEntry candidate = new ScheduleEntry(employee.getId(), date, layer, code, hours);
+        if (candidate.isRestMarker()) {
+            return null;
         }
 
-        if (twentyFourHours) {
-            List<Assignment> next = assignmentRepository.findByEmployeeAndAssignmentDateInOrderByAssignmentDateAscAssignmentLayerAsc(
-                    employee, List.of(date.plusDays(1).toString(), date.plusDays(2).toString())
-            );
-            for (Assignment assignment : next) {
-                if (!isRestMarker(assignment.getAssignmentLayer(), assignment.getShiftCode())) {
-                    return new RestConflict(assignment, false);
-                }
-            }
-        }
-
-        return null;
+        int contextDays = MandatoryRestRule.REST_DAYS;
+        LocalDate end = candidate.isTwentyFourHours() ? date.plusDays(contextDays + 1) : date;
+        List<String> dates = date.minusDays(contextDays).datesUntil(end)
+                .filter(day -> !day.equals(date))
+                .map(LocalDate::toString).toList();
+        PlanningContext context = PlanningContext.fromAssignments(
+                assignmentRepository.findByEmployeeAndAssignmentDateInOrderByAssignmentDateAscAssignmentLayerAsc(
+                        employee, dates
+                )
+        );
+        return mandatoryRestRule.check(context, candidate).orElse(null);
     }
 
     private String findRestViolationForShiftTypeUpdate(ShiftType shiftType) {
@@ -806,27 +819,17 @@ public class CalendarController {
                 continue;
             }
 
-            RestConflict conflict = findRestConflict(employee, LocalDate.parse(assignment.getDate()), false, true);
+            Violation conflict = findRestConflict(employee, LocalDate.parse(assignment.getDate()),
+                    assignment.getAssignmentLayer(), shiftType.getCode(), 24);
             if (conflict != null) {
                 return employee.getName() + " (" + assignment.getDate() + "): ütköző beosztás "
-                        + conflict.assignment().getDate() + " napján, a "
-                        + (Assignment.LAYER_STANDBY.equals(conflict.assignment().getAssignmentLayer())
+                        + conflict.date() + " napján, a "
+                        + (Assignment.LAYER_STANDBY.equals(conflict.layer())
                                 ? "készenléti" : "normál") + " sorban.";
             }
         }
 
         return null;
-    }
-
-    private boolean isRestMarker(String layer, String code) {
-        return Assignment.LAYER_NORMAL.equals(layer) && isSpecialShiftType(code);
-    }
-
-    private record RestConflict(Assignment assignment, boolean preceding) {
-        String response() {
-            String code = preceding ? "REST_REQUIRED_AFTER_24H" : "REST_CONFLICT_AFTER_24H";
-            return code + "|" + assignment.getDate() + "|" + assignment.getAssignmentLayer();
-        }
     }
 
 }

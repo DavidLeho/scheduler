@@ -1,0 +1,33 @@
+{
+  "month": "2027-02",
+  "zone": "Europe/Budapest",
+  "holidays": ["2027-02-14"],
+  "employees": [
+    {"id":"E01","eligibleShiftCodes":["n","é","x","nk","xk"],"standbyEligible":true},
+    {"id":"E02","eligibleShiftCodes":["n","é","nho"],"standbyEligible":false},
+    {"id":"E03","eligibleShiftCodes":["n","é","8"],"standbyEligible":false},
+    {"id":"E04","eligibleShiftCodes":["n","é","ék","xk"],"standbyEligible":true},
+    {"id":"E05","eligibleShiftCodes":["n","é","ého"],"standbyEligible":false},
+    {"id":"E06","eligibleShiftCodes":["n","é","xho"],"standbyEligible":false}
+  ],
+  "shiftTypes": [
+    {"code":"n","kind":"WORK","start":"08:00","end":"20:00","endDayOffset":0,"creditedMinutes":720,"standbyMinutes":0,"location":"OFFICE","coverage":["DAY"]},
+    {"code":"é","kind":"WORK","start":"20:00","end":"08:00","endDayOffset":1,"creditedMinutes":720,"standbyMinutes":0,"location":"OFFICE","coverage":["NIGHT"]},
+    {"code":"x","kind":"WORK","start":"08:00","end":"08:00","endDayOffset":1,"creditedMinutes":1440,"standbyMinutes":0,"location":"OFFICE","coverage":["DAY","NIGHT"]},
+    {"code":"8","kind":"WORK","start":"08:00","end":"16:00","endDayOffset":0,"creditedMinutes":480,"standbyMinutes":0,"location":"OFFICE","coverage":["DAY"]},
+    {"code":"SZ","kind":"VACATION","start":null,"end":null,"endDayOffset":0,"creditedMinutes":480,"standbyMinutes":0,"location":"NONE","coverage":[]},
+    {"code":"-","kind":"UNAVAILABLE","start":null,"end":null,"endDayOffset":0,"creditedMinutes":0,"standbyMinutes":0,"location":"NONE","coverage":[]},
+    {"code":"nk","kind":"STANDBY","start":"08:00","end":"20:00","endDayOffset":0,"creditedMinutes":0,"standbyMinutes":720,"location":"NONE","coverage":[]},
+    {"code":"ék","kind":"STANDBY","start":"20:00","end":"08:00","endDayOffset":1,"creditedMinutes":0,"standbyMinutes":720,"location":"NONE","coverage":[]},
+    {"code":"xk","kind":"STANDBY","start":"08:00","end":"08:00","endDayOffset":1,"creditedMinutes":0,"standbyMinutes":1440,"location":"NONE","coverage":[]},
+    {"code":"nho","kind":"WORK","start":"08:00","end":"20:00","endDayOffset":0,"creditedMinutes":720,"standbyMinutes":0,"location":"HOME","coverage":["DAY"]},
+    {"code":"ého","kind":"WORK","start":"20:00","end":"08:00","endDayOffset":1,"creditedMinutes":720,"standbyMinutes":0,"location":"HOME","coverage":["NIGHT"]},
+    {"code":"xho","kind":"WORK","start":"08:00","end":"08:00","endDayOffset":1,"creditedMinutes":1440,"standbyMinutes":0,"location":"HOME","coverage":["DAY","NIGHT"]}
+  ],
+  "fixed": [
+    {"employeeId":"E01","date":"2027-01-31","shiftCode":"x"},
+    {"employeeId":"E02","date":"2027-02-04","shiftCode":"SZ"},
+    {"employeeId":"E01","date":"2027-02-07","shiftCode":"x"},
+    {"employeeId":"E04","date":"2027-02-13","shiftCode":"xk"}
+  ]
+}

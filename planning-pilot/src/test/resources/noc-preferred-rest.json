@@ -1,0 +1,50 @@
+{
+  "id": "synthetic-noc-preferred-rest",
+  "staffingMinimums": {
+    "WEEKDAY": {
+      "DAY": 1,
+      "NIGHT": 1
+    },
+    "WEEKEND": {
+      "DAY": 1,
+      "NIGHT": 1
+    },
+    "HOLIDAY": {
+      "DAY": 2,
+      "NIGHT": 1
+    }
+  },
+  "holidayOverridesWeekend": false,
+  "elapsedRest": {
+    "policy": {
+      "mode": "REQUIRED",
+      "weight": 0
+    },
+    "minimumMinutes": 480,
+    "kinds": [
+      "WORK"
+    ]
+  },
+  "calendarRest": {
+    "policy": {
+      "mode": "PREFERRED",
+      "weight": 7
+    },
+    "days": 2,
+    "triggerCodes": [
+      "xk"
+    ],
+    "blockedKinds": [
+      "WORK"
+    ]
+  },
+  "sundayRest": {
+    "policy": {
+      "mode": "REQUIRED",
+      "weight": 0
+    },
+    "minimum": 1,
+    "standbyPreventsRest": false,
+    "vacationCountsAsRest": true
+  }
+}

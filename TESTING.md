@@ -1,6 +1,6 @@
 # Testing and QA
 
-The project has nine JUnit Jupiter tests across two classes and fourteen Playwright Chromium tests. Java tests focus on Spring context startup and the assignment write path. Browser tests cover core workflows from the calendar and management pages. See [Business rules](BUSINESS_RULES.md) for rule identifiers and [Architecture](ARCHITECTURE.md) for the HTTP and persistence flow.
+The project has fifteen JUnit Jupiter tests across four classes and seventeen Playwright Chromium tests. Java tests cover context startup, assignment writes and monthly clearing, mandatory rest and preview acceptance. Browser tests cover core workflows from the calendar and management pages. See [Business rules](BUSINESS_RULES.md) for rule identifiers and [Architecture](ARCHITECTURE.md) for the HTTP and persistence flow.
 
 ## Execution
 
@@ -34,9 +34,14 @@ Surefire writes XML and text reports to `target/surefire-reports/`.
 | `appliesToTwentyFourHourStandbyAcrossTheYearAndUnlocksAfterDeletion` | A December 31 standby shift blocks work on January 1 and 2. January 3 is free of that restriction, and deletion removes both blocks. | BR-014. |
 | `rejectsPromotingAUsedShiftTypeIfItsAssignmentsWouldCauseAConflict` | A catalog change to 24 hours reports a conflicting date and leaves the current records in place. | BR-009 and BR-015. |
 | `leavesAnExistingSecondDayConflictInPlaceUntilExplicitDeletion` | A legacy conflict survives reads and rejected writes. Explicit deletion removes only the selected assignment. | BR-013 and BR-014. |
+| `clearsAllLayersAndMarkersOnlyInTheRequestedMonth` | Invalid month rejection, leap-day clearing and preservation of neighboring months, another year and catalog data. | BR-027. |
 | `databaseRejectsDuplicateAssignmentsInEitherLayer` | Direct repository inserts raise `DataIntegrityViolationException` for duplicate keys in both layers, and the two original rows remain. | BR-011. |
 
 Sources are [context test](src/test/java/com/pufi/scheduler/SchedulerApplicationTests.java) and [assignment integration tests](src/test/java/com/pufi/scheduler/AssignmentIntegrationTests.java).
+
+The separate [configurable planning pilot](planning-pilot/README.md) runs its own acceptance tests with `.\mvnw.cmd -f planning-pilot/pom.xml test`. Its tests solve a synthetic roster with two profiles and do not start Spring or open a database.
+
+[SchedulePlanningIntegrationTests](src/test/java/com/pufi/scheduler/planning/SchedulePlanningIntegrationTests.java) verifies read-only deterministic preview, preservation of existing work and rest markers, rejection of stale or repeated acceptance, and rest from the preceding month. [MandatoryRestRuleTests](src/test/java/com/pufi/scheduler/planning/MandatoryRestRuleTests.java) checks the rule in isolation with synthetic planning entries.
 
 ## Playwright E2E
 
@@ -102,6 +107,8 @@ test('BR-012 saves a normal shift', async ({ calendar, testData }) => {
 | [management.spec.ts](e2e/tests/management.spec.ts) | Employee creation via the form with a vacation allocation (BR-002). |
 | [assignments.spec.ts](e2e/tests/assignments.spec.ts) | Creation, replacement and reload (BR-012), clearing and persistence of deletion (BR-013), independent normal and standby rows (BR-010/BR-011), two-day rest locks and immediate release, both themes, month and year boundaries, and rest markers preserved after a reported conflict (BR-014/BR-015). |
 | [shift-picker.spec.ts](e2e/tests/shift-picker.spec.ts) | Color groups, ascending hours, code tie-breaks and consistent ordering across employees, dates and both assignment rows (BR-025). |
+| [schedule-planning.spec.ts](e2e/tests/schedule-planning.spec.ts) | Preview for the displayed month, discard with identical stored assignments, and accept with newly visible, persisted assignments (BR-026). |
+| [month-clear.spec.ts](e2e/tests/month-clear.spec.ts) | Confirmation names the visible month, cancellation preserves assignments and acceptance clears both layers while retaining the next month (BR-027). |
 
 ## Regression strategy and boundary analysis
 

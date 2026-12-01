@@ -256,6 +256,28 @@ Each picker starts with `Üres` (clear). Normal choices follow in this order: go
 
 **Automated coverage.** [Shift picker E2E](e2e/tests/shift-picker.spec.ts) checks both rows, all color groups, hour and code ordering, and the same result across two employees and dates using newly created types.
 
+### BR-026 — Automatic schedule preview and acceptance
+
+Automatic planning uses the displayed calendar month. In date order, it proposes at most one normal shift on each day without an existing normal work assignment. The first eligible employee by ID and shift by code are preferred. A candidate needs an empty normal cell and must satisfy the current two-day rest rule against existing and previously suggested work. The context includes the two adjacent dates on each side of the month. Existing assignments, standby, vacation and unavailable markers remain in place.
+
+Preview and discard leave stored assignments unchanged. On acceptance, the server rebuilds the proposal against current data and inserts all rows in a single transaction only if it still matches. An outdated proposal requires a new preview. The first generator does not enforce staffing coverage, skills coverage or workload balancing.
+
+**Example.** A day with existing normal work receives no proposal. On an otherwise eligible day, an employee with `SZ` keeps it, and another employee with an empty cell can receive the proposed shift.
+
+**Source.** [ScheduleGenerator](src/main/java/com/pufi/scheduler/planning/ScheduleGenerator.java) and [SchedulePlanningService](src/main/java/com/pufi/scheduler/planning/SchedulePlanningService.java)
+
+**Automated coverage.** [Planning integration tests](src/test/java/com/pufi/scheduler/planning/SchedulePlanningIntegrationTests.java) verify read-only preview, preservation, stale acceptance and rest across a month boundary. [Planning E2E](e2e/tests/schedule-planning.spec.ts) verifies opening, discarding and accepting the preview.
+
+### BR-027 — Clear all assignments in a month
+
+The calendar's monthly clear action names the displayed month and asks for confirmation before sending a deletion request. Confirmation deletes every employee's assignments in that calendar month, across both layers and including the normal `SZ` and `-` markers. The operation leaves other months, employees, shift types and special-day settings in place. Canceling leaves assignments unchanged.
+
+**Example.** Clearing February 2040 deletes assignments dated February 1 through February 29, including saved vacation. January 31, March 1 and February 2041 are outside the deletion.
+
+**Source.** [Calendar confirmation](src/main/resources/static/calendar.js) and [monthly deletion](src/main/java/com/pufi/scheduler/CalendarController.java)
+
+**Automated coverage.** [Assignment integration tests](src/test/java/com/pufi/scheduler/AssignmentIntegrationTests.java) check the calendar boundaries, both layers, markers and retained records. [Monthly clear E2E](e2e/tests/month-clear.spec.ts) verifies the confirmation, cancellation and accepted deletion.
+
 ## Unresolved product questions
 
 - The stored vacation allocation and selected-month balance do not establish an annual accounting policy. Carryover, cross-month deduction and approval requirements need a product decision.
