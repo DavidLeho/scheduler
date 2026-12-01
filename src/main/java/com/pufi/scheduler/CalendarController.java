@@ -127,6 +127,7 @@ public class CalendarController {
     public String manage(
             @RequestParam(required = false) Integer year,
             @RequestParam(required = false) Integer month,
+            @RequestParam(required = false) String section,
             Model model
     ) {
         YearMonth currentYearMonth;
@@ -144,6 +145,7 @@ public class CalendarController {
         model.addAttribute("skillObjects", skillRepository.findAll());
         model.addAttribute("shiftTypes", shiftTypeRepository.findAll());
         model.addAttribute("manageableShiftTypes", getManageableShiftTypes());
+        model.addAttribute("section", "shifts".equals(section) || "skills".equals(section) ? section : "employees");
 
         return "manage";
     }
@@ -422,17 +424,17 @@ public class CalendarController {
 
         if (cleanedCode.isEmpty()) {
             redirectAttributes.addFlashAttribute("errorMessage", "A műszak kódja nem lehet üres.");
-            return redirectToManage(year, month);
+            return redirectToManage(year, month) + "&section=shifts";
         }
 
         if (shiftTypeRepository.existsByCodeIgnoreCase(cleanedCode)) {
             redirectAttributes.addFlashAttribute("errorMessage", "Már létezik ilyen műszak kód: " + cleanedCode);
-            return redirectToManage(year, month);
+            return redirectToManage(year, month) + "&section=shifts";
         }
 
         if (hours == null || hours < 0) {
             redirectAttributes.addFlashAttribute("errorMessage", "A műszak óraszáma nem lehet negatív.");
-            return redirectToManage(year, month);
+            return redirectToManage(year, month) + "&section=shifts";
         }
 
         String cleanedDescription = "";
@@ -442,7 +444,7 @@ public class CalendarController {
         }
 
         if (!validateShiftPlanningDetails(planningDetails, planningBinding, redirectAttributes)) {
-            return redirectToManage(year, month);
+            return redirectToManage(year, month) + "&section=shifts";
         }
 
         ShiftType shiftType = new ShiftType(
@@ -459,7 +461,7 @@ public class CalendarController {
 
         redirectAttributes.addFlashAttribute("successMessage", "Műszak sikeresen hozzáadva: " + cleanedCode);
 
-        return redirectToManage(year, month);
+        return redirectToManage(year, month) + "&section=shifts";
     }
 
     @PostMapping("/shift-types/update")
@@ -483,7 +485,7 @@ public class CalendarController {
 
         if (shiftType == null) {
             redirectAttributes.addFlashAttribute("errorMessage", "Nem található a módosítandó műszak.");
-            return redirectToManage(year, month);
+            return redirectToManage(year, month) + "&section=shifts";
         }
 
         if (isSpecialShiftType(shiftType.getCode())) {
@@ -491,24 +493,24 @@ public class CalendarController {
                     "errorMessage",
                     "Ez egy rendszer műszak, nem módosítható: " + shiftType.getCode()
             );
-            return redirectToManage(year, month);
+            return redirectToManage(year, month) + "&section=shifts";
         }
 
         String cleanedCode = code.trim().toUpperCase();
 
         if (cleanedCode.isEmpty()) {
             redirectAttributes.addFlashAttribute("errorMessage", "A műszak kódja nem lehet üres.");
-            return redirectToManage(year, month);
+            return redirectToManage(year, month) + "&section=shifts";
         }
 
         if (shiftTypeRepository.existsByCodeIgnoreCaseAndIdNot(cleanedCode, id)) {
             redirectAttributes.addFlashAttribute("errorMessage", "Már létezik ilyen műszak kód: " + cleanedCode);
-            return redirectToManage(year, month);
+            return redirectToManage(year, month) + "&section=shifts";
         }
 
         if (hours == null || hours < 0) {
             redirectAttributes.addFlashAttribute("errorMessage", "A műszak óraszáma nem lehet negatív.");
-            return redirectToManage(year, month);
+            return redirectToManage(year, month) + "&section=shifts";
         }
 
         String cleanedDescription = "";
@@ -518,7 +520,7 @@ public class CalendarController {
         }
 
         if (!validateShiftPlanningDetails(planningDetails, planningBinding, redirectAttributes)) {
-            return redirectToManage(year, month);
+            return redirectToManage(year, month) + "&section=shifts";
         }
 
         if (Double.compare(hours, 24) == 0 && Double.compare(shiftType.getHours(), 24) != 0) {
@@ -526,7 +528,7 @@ public class CalendarController {
             if (conflict != null) {
                 redirectAttributes.addFlashAttribute("errorMessage",
                         "A műszaktípus nem állítható 24 órásra. " + conflict);
-                return redirectToManage(year, month);
+                return redirectToManage(year, month) + "&section=shifts";
             }
         }
 
@@ -545,7 +547,7 @@ public class CalendarController {
 
         redirectAttributes.addFlashAttribute("successMessage", "Műszak sikeresen módosítva: " + cleanedCode);
 
-        return redirectToManage(year, month);
+        return redirectToManage(year, month) + "&section=shifts";
     }
 
     private boolean validateShiftPlanningDetails(ShiftPlanningDetails details, BindingResult binding,
@@ -570,7 +572,7 @@ public class CalendarController {
 
         if (shiftType == null) {
             redirectAttributes.addFlashAttribute("errorMessage", "Nem található a törlendő műszak.");
-            return redirectToManage(year, month);
+            return redirectToManage(year, month) + "&section=shifts";
         }
 
         String code = shiftType.getCode();
@@ -580,7 +582,7 @@ public class CalendarController {
                     "errorMessage",
                     "Ez egy rendszer műszak, nem törölhető: " + code
             );
-            return redirectToManage(year, month);
+            return redirectToManage(year, month) + "&section=shifts";
         }
 
         boolean usedInAssignments = assignmentRepository.findAll()
@@ -593,14 +595,14 @@ public class CalendarController {
                     "errorMessage",
                     "A műszak nem törölhető, mert már van hozzá beosztás: " + code
             );
-            return redirectToManage(year, month);
+            return redirectToManage(year, month) + "&section=shifts";
         }
 
         shiftTypeRepository.delete(shiftType);
 
         redirectAttributes.addFlashAttribute("successMessage", "Műszak törölve: " + code);
 
-        return redirectToManage(year, month);
+        return redirectToManage(year, month) + "&section=shifts";
     }
 
     @PostMapping("/skills")
@@ -615,12 +617,12 @@ public class CalendarController {
 
         if (cleanedSkillName.isEmpty()) {
             redirectAttributes.addFlashAttribute("errorMessage", "A skill neve nem lehet üres.");
-            return redirectToManage(year, month);
+            return redirectToManage(year, month) + "&section=skills";
         }
 
         if (skillRepository.existsByName(cleanedSkillName)) {
             redirectAttributes.addFlashAttribute("errorMessage", "Már létezik ilyen skill: " + cleanedSkillName);
-            return redirectToManage(year, month);
+            return redirectToManage(year, month) + "&section=skills";
         }
 
         String cleanedDescription = "";
@@ -633,7 +635,7 @@ public class CalendarController {
 
         redirectAttributes.addFlashAttribute("successMessage", "Skill sikeresen hozzáadva: " + cleanedSkillName);
 
-        return redirectToManage(year, month);
+        return redirectToManage(year, month) + "&section=skills";
     }
 
     @PostMapping("/skills/description")
@@ -648,7 +650,7 @@ public class CalendarController {
 
         if (skill == null) {
             redirectAttributes.addFlashAttribute("errorMessage", "Nem található a módosítandó skill.");
-            return redirectToManage(year, month);
+            return redirectToManage(year, month) + "&section=skills";
         }
 
         skill.setDescription(skillDescription.trim());
@@ -656,7 +658,7 @@ public class CalendarController {
 
         redirectAttributes.addFlashAttribute("successMessage", "Skill leírás módosítva: " + skill.getName());
 
-        return redirectToManage(year, month);
+        return redirectToManage(year, month) + "&section=skills";
     }
 
     @PostMapping("/skills/delete")
@@ -670,7 +672,7 @@ public class CalendarController {
 
         if (skill == null) {
             redirectAttributes.addFlashAttribute("errorMessage", "Nem található a törlendő skill: " + skillName);
-            return redirectToManage(year, month);
+            return redirectToManage(year, month) + "&section=skills";
         }
 
         skillRepository.delete(skill);
@@ -684,7 +686,7 @@ public class CalendarController {
 
         redirectAttributes.addFlashAttribute("successMessage", "Skill törölve: " + skillName);
 
-        return redirectToManage(year, month);
+        return redirectToManage(year, month) + "&section=skills";
     }
 
     private void ensureSpecialShiftTypesExist() {

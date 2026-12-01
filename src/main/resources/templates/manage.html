@@ -29,8 +29,17 @@
     </a>
   </div>
 
-  <h1>Dolgozók kezelése</h1>
+  <h1>Tervezési adatok</h1>
 </header>
+
+<nav class="manage-navigation" aria-label="Tervezési adatok nézetei">
+  <a class="month-button" th:aria-current="${section == 'employees' ? 'page' : null}"
+     th:href="@{/manage(year=${year},month=${month},section='employees')}">Dolgozók</a>
+  <a class="month-button" th:aria-current="${section == 'shifts' ? 'page' : null}"
+     th:href="@{/manage(year=${year},month=${month},section='shifts')}">Műszaktípusok</a>
+  <a class="month-button" th:aria-current="${section == 'skills' ? 'page' : null}"
+     th:href="@{/manage(year=${year},month=${month},section='skills')}">Készségek</a>
+</nav>
 
 <div class="message-area">
   <div class="message success-message" th:if="${successMessage}" th:text="${successMessage}">
@@ -44,181 +53,39 @@
 
 <main class="manage-grid">
 
-  <section class="manage-card manage-shifts-card">
-    <h2>Beosztások</h2>
+  <section class="manage-card manage-shifts-card" th:if="${section == 'shifts'}">
+    <div class="shift-workspace-heading">
+      <h2>Műszaktípusok</h2>
+      <button type="button" class="month-button" data-shift-target="shift-editor-new"
+              aria-controls="shift-editor-new" aria-pressed="false">Új műszaktípus</button>
+    </div>
 
-    <form class="shift-type-form" action="/shift-types" method="post">
-      <input type="hidden" name="year" th:value="${year}">
-      <input type="hidden" name="month" th:value="${month}">
-
-      <label>
-        Új műszak kód:
-        <input type="text" name="code" maxlength="10" required>
-      </label>
-
-      <label>
-        Naptárban használt óraszám:
-        <input type="number" name="hours" min="0" step="0.5" value="8" required>
-      </label>
-
-      <label>
-        Leírás:
-        <input type="text" name="description" placeholder="pl. 12 órás nappali">
-      </label>
-
-      <div class="checkbox-row">
-        <label>
-          <input type="checkbox" name="night">
-          Éjszakai
-        </label>
-
-        <label>
-          <input type="checkbox" name="standby">
-          Készenlét
-        </label>
-
-        <label>
-          <input type="checkbox" name="homeOffice">
-          HO
-        </label>
-      </div>
-
-      <th:block th:replace="~{shift-planning-fields :: fields(null)}"></th:block>
-      <button type="submit">Műszak hozzáadása</button>
-    </form>
-
-    <div class="details-section shift-compact-section">
-      <h3>Műszakok</h3>
-
-      <div class="shift-compact-list">
-        <details class="shift-details-card"
-                 th:each="shiftType : ${manageableShiftTypes}">
-          <summary class="shift-summary-row">
-                        <span class="shift-summary-code" th:text="${shiftType.code}">
-                            A
-                        </span>
-
-            <span class="shift-summary-hours">
-                            <strong th:text="${#numbers.formatDecimal(shiftType.hours, 1, 1)}">12,0</strong>
-                            <span>óra</span>
-                        </span>
-
-            <span class="shift-summary-tags">
-                            <span class="shift-tag"
-                                  th:if="${shiftType.night}">
-                                Éj
-                            </span>
-
-                            <span class="shift-tag"
-                                  th:if="${shiftType.standby}">
-                                Kész
-                            </span>
-
-                            <span class="shift-tag"
-                                  th:if="${shiftType.homeOffice}">
-                                HO
-                            </span>
-
-                            <span class="shift-tag muted"
-                                  th:if="${!shiftType.night && !shiftType.standby && !shiftType.homeOffice}">
-                                Normál
-                            </span>
-                        </span>
-          </summary>
-
-          <div class="shift-edit-panel">
-            <form class="shift-type-edit-form"
-                  th:id="${'shift-edit-form-' + shiftType.id}"
-                  action="/shift-types/update"
-                  method="post">
-
-              <input type="hidden" name="id" th:value="${shiftType.id}">
-              <input type="hidden" name="year" th:value="${year}">
-              <input type="hidden" name="month" th:value="${month}">
-
-              <div class="shift-edit-grid">
-                <label>
-                  Kód:
-                  <input type="text"
-                         name="code"
-                         maxlength="10"
-                         th:value="${shiftType.code}"
-                         required>
-                </label>
-
-                <label>
-                  Naptárban használt óraszám:
-                  <input type="number"
-                         name="hours"
-                         min="0"
-                         step="0.5"
-                         th:value="${shiftType.hours}"
-                         required>
-                </label>
-              </div>
-
-              <div class="checkbox-row">
-                <label>
-                  <input type="checkbox"
-                         name="night"
-                         th:checked="${shiftType.night}">
-                  Éjszakai
-                </label>
-
-                <label>
-                  <input type="checkbox"
-                         name="standby"
-                         th:checked="${shiftType.standby}">
-                  Készenlét
-                </label>
-
-                <label>
-                  <input type="checkbox"
-                         name="homeOffice"
-                         th:checked="${shiftType.homeOffice}">
-                  HO
-                </label>
-              </div>
-
-              <label>
-                Leírás:
-                <input type="text"
-                       name="description"
-                       th:value="${shiftType.description}"
-                       placeholder="Leírás">
-              </label>
-              <th:block th:replace="~{shift-planning-fields :: fields(${shiftType.planningDetails})}"></th:block>
-            </form>
-
-            <div class="shift-action-row">
-              <form class="shift-delete-form"
-                    action="/shift-types/delete"
-                    method="post"
-                    onsubmit="return confirm('Biztosan törlöd ezt a műszakot?');">
-
-                <input type="hidden" name="id" th:value="${shiftType.id}">
-                <input type="hidden" name="year" th:value="${year}">
-                <input type="hidden" name="month" th:value="${month}">
-
-                <button class="danger-button" type="submit">
-                  Törlés
-                </button>
-              </form>
-
-              <button class="primary-action-button"
-                      type="submit"
-                      th:attr="form=${'shift-edit-form-' + shiftType.id}">
-                Mentés
-              </button>
-            </div>
-          </div>
-        </details>
+    <div class="shift-workspace">
+      <ul class="shift-workspace-list" aria-label="Műszaktípusok">
+        <li th:each="shift : ${manageableShiftTypes}" th:with="details=${shift.planningDetails}">
+          <button type="button" class="shift-list-item" aria-pressed="false"
+                  th:attr="data-shift-target=|shift-editor-${shift.id}|,aria-controls=|shift-editor-${shift.id}|,data-shift-id=${shift.id}">
+            <strong th:text="${shift.code}">N</strong>
+            <span th:if="${!shift.description.isEmpty()}" th:text="${shift.description}"></span>
+            <small th:text="${details?.startTime == null ? 'Időpont: nincs megadva' : details.startTime + '–' + details.endTime + (details.endsNextDay == true ? ' (+1 nap)' : '')}"></small>
+            <small th:text="${details?.creditedWorkHours == null ? 'Munkaóra: nincs megadva' : details.creditedWorkHours + ' óra munka'}"></small>
+            <small th:if="${shift.standby or details?.standbyHours != null}"
+                   th:text="${details?.standbyHours == null ? 'Készenléti óra: nincs megadva' : details.standbyHours + ' óra készenlét'}"></small>
+          </button>
+        </li>
+      </ul>
+      <div class="shift-workspace-editors">
+        <p id="shift-workspace-empty">Válassz műszaktípust a szerkesztéshez.</p>
+        <th:block th:replace="~{shift-editor :: editor(null, ${year}, ${month})}"></th:block>
+        <th:block th:each="shift : ${manageableShiftTypes}">
+          <th:block th:replace="~{shift-editor :: editor(${shift}, ${year}, ${month})}"></th:block>
+        </th:block>
       </div>
     </div>
   </section>
 
-  <section class="manage-card manage-skills-card">
-    <h2>Skillek</h2>
+  <section class="manage-card manage-skills-card" th:if="${section == 'skills'}">
+    <h2>Készségek</h2>
 
     <form class="skill-form" action="/skills" method="post">
       <input type="hidden" name="year" th:value="${year}">
@@ -279,7 +146,7 @@
     </div>
   </section>
 
-  <section class="manage-card manage-new-employee-card">
+  <section class="manage-card manage-new-employee-card" th:if="${section == 'employees'}">
     <h2>Új dolgozó</h2>
 
     <form class="employee-form" action="/employees" method="post">
@@ -311,7 +178,7 @@
     </form>
   </section>
 
-  <section class="manage-card manage-employees-card">
+  <section class="manage-card manage-employees-card" th:if="${section == 'employees'}">
     <h2>Dolgozók</h2>
 
     <div class="manage-employee-list">
@@ -405,5 +272,6 @@
 </main>
 
 <script src="/theme.js"></script>
+<script th:if="${section == 'shifts'}" src="/shift-editor.js"></script>
 </body>
 </html>

@@ -38,8 +38,7 @@ class TestData {
     hours: number,
     { standby = false, night = false, codePrefix = 'E' } = {},
   ): Promise<string> {
-    const code = `${codePrefix}${randomUUID().slice(0, 8).toUpperCase()}`;
-    this.names.shift.push(code);
+    const code = this.shiftCode(codePrefix);
     const form = {
       code,
       hours: String(hours),
@@ -47,8 +46,14 @@ class TestData {
       ...(night ? { night: 'on' } : {}),
     };
     await this.post('/shift-types', form);
-    await this.management.open();
+    await this.management.open('shifts');
     await this.management.shift(code).waitFor({ state: 'visible' });
+    return code;
+  }
+
+  shiftCode(prefix = 'E'): string {
+    const code = `${prefix}${randomUUID().slice(0, 8).toUpperCase()}`;
+    this.names.shift.push(code);
     return code;
   }
 
@@ -69,14 +74,15 @@ class TestData {
   }
 
   private async deleteIfPresent(kind: RecordKind, name: string): Promise<void> {
-    await this.management.open();
+    const section = kind === 'employee' ? 'employees' : 'shifts';
+    await this.management.open(section);
     const card: Locator = kind === 'employee' ? this.management.employee(name) : this.management.shift(name);
     if (await card.count() === 0) return;
 
     const path = paths[kind];
     const id = await this.management.recordId(card, `${path}/update`);
     await this.post(`${path}/delete`, { id });
-    await this.management.open();
+    await this.management.open(section);
     if (await card.count() !== 0) throw new Error('The record still exists after deletion.');
   }
 

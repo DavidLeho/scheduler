@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="hu" xmlns:th="http://www.thymeleaf.org">
+<body>
+<section class="shift-workspace-editor" th:fragment="editor(shift, year, month)"
+         th:id="${shift == null ? 'shift-editor-new' : 'shift-editor-' + shift.id}" hidden>
+  <h3 tabindex="-1" th:text="${shift == null ? 'Új műszaktípus' : 'Műszaktípus: ' + shift.code}"></h3>
+  <form method="post" th:action="${shift == null ? '/shift-types' : '/shift-types/update'}">
+    <input th:if="${shift != null}" type="hidden" name="id" th:value="${shift.id}">
+    <input type="hidden" name="year" th:value="${year}">
+    <input type="hidden" name="month" th:value="${month}">
+    <fieldset class="shift-editor-group">
+      <legend>Alapadatok</legend>
+      <label>Kód <input type="text" name="code" maxlength="10" th:value="${shift?.code}" required></label>
+      <label>Leírás <input type="text" name="description" th:value="${shift?.description}"></label>
+      <div class="checkbox-row shift-editor-wide">
+        <label><input type="checkbox" name="night" th:checked="${shift?.night}"> Éjszakai</label>
+        <label><input type="checkbox" name="standby" th:checked="${shift?.standby}"> Készenlét</label>
+        <label><input type="checkbox" name="homeOffice" th:checked="${shift?.homeOffice}"> HO</label>
+      </div>
+    </fieldset>
+    <th:block th:replace="~{shift-planning-fields :: fields(${shift?.planningDetails}, ${shift == null ? 8 : shift.hours})}"></th:block>
+    <div class="shift-editor-actions">
+      <button type="button" class="month-button" data-shift-cancel>Mégse</button>
+      <button type="submit" class="month-button" th:text="${shift == null ? 'Műszak hozzáadása' : 'Mentés'}"></button>
+    </div>
+  </form>
+  <form th:if="${shift != null}" action="/shift-types/delete" method="post" class="shift-editor-delete"
+        onsubmit="return confirm('Biztosan törlöd ezt a műszakot?');">
+    <input type="hidden" name="id" th:value="${shift.id}">
+    <input type="hidden" name="year" th:value="${year}">
+    <input type="hidden" name="month" th:value="${month}">
+    <button class="month-button danger-button" type="submit">Műszaktípus törlése</button>
+  </form>
+</section>
+</body>
+</html>

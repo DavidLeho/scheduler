@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="hu" xmlns:th="http://www.thymeleaf.org">
 <body>
-<details class="shift-planning-fields" th:fragment="fields(details)">
-  <summary>Tervezési adatok</summary>
-  <fieldset>
+<th:block th:fragment="fields(details, hours)">
+  <fieldset class="shift-editor-group">
+    <legend>Időpont</legend>
   <input type="hidden" name="planningFieldsSubmitted" value="true">
   <label>
     Kezdés
@@ -21,6 +21,9 @@
       <option value="true" th:selected="${details?.endsNextDay == true}">Igen</option>
     </select>
   </label>
+  </fieldset>
+  <fieldset class="shift-editor-group">
+    <legend>Elszámolás</legend>
   <label>
     Elszámolt munkaóra
     <input type="number" name="creditedWorkHours" min="0" step="any" th:value="${details?.creditedWorkHours}">
@@ -29,6 +32,14 @@
     Készenléti óra
     <input type="number" name="standbyHours" min="0" step="any" th:value="${details?.standbyHours}">
   </label>
+  <label class="shift-editor-wide">
+    Naptárban használt óraszám
+    <input type="number" name="hours" min="0" step="0.5" th:value="${hours}" required>
+    <small>A jelenlegi naptári összesítők ezt az óraszámot használják.</small>
+  </label>
+  </fieldset>
+  <fieldset class="shift-editor-group">
+    <legend>Létszámba számítás</legend>
   <label>
     Nappali létszámba számít
     <select name="countsTowardDayStaffing">
@@ -46,6 +57,6 @@
     </select>
   </label>
   </fieldset>
-</details>
+</th:block>
 </body>
 </html>

@@ -3,7 +3,7 @@
 .manage-page {
     height: 100vh;
     padding: 20px;
-    overflow: hidden;
+    overflow-y: auto;
 }
 
 .manage-header {
@@ -28,14 +28,135 @@
 }
 
 .manage-grid {
-    height: calc(100vh - 86px);
     min-height: 0;
 
     display: grid;
-    grid-template-columns: 260px 260px 300px minmax(520px, 1fr);
+    grid-template-columns: minmax(240px, 1fr) minmax(450px, 2fr);
     gap: 20px;
 
     overflow: hidden;
+}
+
+.manage-navigation {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.manage-navigation [aria-current="page"] {
+    background: #245382;
+}
+
+.manage-shifts-card,
+.manage-skills-card {
+    grid-column: 1 / -1;
+}
+
+.shift-workspace-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.manage-shifts-card .shift-workspace-heading h2 {
+    margin: 0;
+}
+
+.shift-workspace {
+    display: grid;
+    grid-template-columns: minmax(180px, 1fr) minmax(0, 2fr);
+    align-items: start;
+    gap: 20px;
+}
+
+.shift-workspace-list {
+    display: grid;
+    gap: 8px;
+    max-height: 30rem;
+    overflow-y: auto;
+    margin: 0;
+    padding: 2px 6px 2px 2px;
+    list-style: none;
+}
+
+.manage-shifts-card button.shift-list-item {
+    display: grid;
+    width: 100%;
+    gap: 4px;
+    padding: 10px 12px;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.shift-list-item small,
+.shift-editor-group small {
+    font-weight: normal;
+}
+
+.manage-shifts-card button.shift-list-item[aria-pressed="true"] {
+    border-color: #8db4e9;
+    box-shadow: inset 3px 0 #8db4e9;
+}
+
+.shift-workspace-editors,
+.shift-editor-group {
+    min-width: 0;
+}
+
+.shift-editor-group {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 16px;
+    margin: 0;
+    padding: 12px;
+    border: 1px solid var(--panel-border-color);
+    border-radius: 6px;
+}
+
+.shift-editor-group legend {
+    padding: 0 5px;
+    font-weight: bold;
+}
+
+.shift-editor-group select,
+.shift-editor-group input[type="time"] {
+    width: 100%;
+    min-width: 0;
+    padding: 6px 8px;
+    color: white;
+    background: #2c2c2c;
+    border: 1px solid #666;
+    border-radius: 4px;
+    color-scheme: dark;
+}
+
+.shift-editor-wide {
+    grid-column: 1 / -1;
+}
+
+.shift-editor-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.manage-shifts-card .shift-editor-actions button[type="submit"] {
+    background: #245382;
+    border-color: #638ab5;
+}
+
+.manage-shifts-card .shift-editor-actions button[type="submit"]:hover {
+    background: #316a9e;
+}
+
+.shift-editor-delete {
+    align-items: flex-start;
+    margin-top: 16px;
 }
 
 /* ---------- Cards ---------- */
@@ -259,20 +380,6 @@
     min-height: 0;
 }
 
-.shift-planning-fields fieldset {
-    display: grid;
-    gap: 8px;
-    min-width: 0;
-    margin: 8px 0 0;
-    padding: 8px;
-    border: 1px solid var(--panel-border-color);
-}
-
-.shift-planning-fields summary {
-    cursor: pointer;
-}
-
-.shift-type-form,
 .skill-form {
     flex-shrink: 0;
 }
@@ -289,153 +396,6 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-}
-
-.shift-compact-list {
-    flex: 1;
-    min-height: 0;
-
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-
-    overflow-y: auto;
-    overflow-x: hidden;
-
-    padding-right: 8px;
-}
-
-.shift-details-card {
-    flex-shrink: 0;
-
-    border: 1px solid #3d5f96;
-    border-radius: 8px;
-
-    background: #14243d;
-
-    overflow: hidden;
-}
-
-.shift-details-card[open] {
-    background: #182b49;
-    border-color: #5e8ed8;
-
-    box-shadow:
-        0 0 0 1px rgba(100, 150, 220, 0.15),
-        0 6px 14px rgba(0, 0, 0, 0.24);
-}
-
-.shift-summary-row {
-    min-height: 42px;
-
-    display: grid;
-    grid-template-columns: 48px 82px minmax(0, 1fr);
-    align-items: center;
-    gap: 8px;
-
-    padding: 7px 8px;
-
-    cursor: pointer;
-    list-style: none;
-}
-
-.shift-summary-row::-webkit-details-marker {
-    display: none;
-}
-
-.shift-summary-row::marker {
-    display: none;
-    content: "";
-}
-
-.shift-summary-row:hover {
-    background: rgba(255, 255, 255, 0.04);
-}
-
-.shift-summary-code {
-    font-weight: bold;
-    color: white;
-
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.shift-summary-hours {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 4px;
-
-    color: #ffd56d;
-    font-weight: bold;
-}
-
-.shift-summary-tags {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 4px;
-    min-width: 0;
-}
-
-.shift-tag {
-    display: inline-flex;
-    align-items: center;
-
-    min-height: 20px;
-    padding: 2px 6px;
-
-    border: 1px solid #4778bd;
-    border-radius: 999px;
-
-    background: #17345a;
-    color: #cfe8ff;
-
-    font-size: 12px;
-    font-weight: bold;
-}
-
-.shift-tag.muted {
-    border-color: var(--panel-border-color);
-    background: #252525;
-    color: #cfcfcf;
-}
-
-.shift-edit-panel {
-    padding: 12px 12px 14px;
-
-    border-top: 1px solid rgba(255, 255, 255, 0.09);
-
-    background: rgba(0, 0, 0, 0.14);
-}
-
-.shift-type-edit-form {
-    width: 100%;
-    margin: 0;
-    gap: 11px;
-}
-
-.shift-edit-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-}
-
-.shift-action-row,
-.shift-delete-form {
-    display: flex;
-    justify-content: flex-end;
-    width: 100%;
-}
-
-.shift-delete-form {
-    margin: 8px 0 0;
-}
-
-/* A keskeny műszakpanelen a két gomb a sor szélességén osztozik. */
-.shift-action-row button {
-    width: 100%;
-    min-width: 0;
 }
 
 /* ---------- Skills card ---------- */
@@ -644,8 +604,7 @@
     max-width: 180px;
 }
 
-.employee-action-row button,
-.shift-action-row button {
+.employee-action-row button {
     height: 34px;
     min-height: 34px;
 
@@ -673,7 +632,7 @@
 .manage-page:not(.theme-colorful) :is(
     .manage-employee-list,
     .manage-new-employee-card,
-    .shift-compact-list,
+    .shift-workspace-list,
     .skill-description-list,
     .compact-chip-list
 ) {
@@ -801,8 +760,7 @@ body.theme-colorful .manage-header .month-button:nth-child(2):hover {
 }
 
 body.theme-colorful .compact-chip,
-body.theme-colorful .employee-details-card,
-body.theme-colorful .shift-details-card {
+body.theme-colorful .employee-details-card {
     background:
         linear-gradient(135deg, rgba(13, 32, 64, 0.96), rgba(15, 20, 46, 0.98)),
         #0a1930;
@@ -814,8 +772,7 @@ body.theme-colorful .shift-details-card {
         0 0 10px rgb(var(--theme-primary) / 0.06);
 }
 
-body.theme-colorful .employee-details-card[open],
-body.theme-colorful .shift-details-card[open] {
+body.theme-colorful .employee-details-card[open] {
     border-color: rgb(var(--theme-highlight) / 0.58);
 
     background:
@@ -827,8 +784,7 @@ body.theme-colorful .shift-details-card[open] {
         inset 0 0 0 1px rgba(255, 255, 255, 0.035);
 }
 
-body.theme-colorful .employee-summary-row:hover,
-body.theme-colorful .shift-summary-row:hover {
+body.theme-colorful .employee-summary-row:hover {
     background:
         linear-gradient(90deg, rgb(var(--theme-primary) / 0.10), rgb(var(--theme-tertiary) / 0.06));
 }
@@ -849,38 +805,20 @@ body.theme-colorful .employee-details-card[open] .employee-summary-edit-icon {
     border-color: rgba(255, 255, 255, 0.55);
 }
 
-body.theme-colorful .employee-summary-skills,
-body.theme-colorful .shift-summary-tags {
+body.theme-colorful .employee-summary-skills {
     color: #8ff4ff;
 }
 
-body.theme-colorful .employee-summary-vacation,
-body.theme-colorful .shift-summary-hours {
+body.theme-colorful .employee-summary-vacation {
     color: #ffd35a;
 }
 
-body.theme-colorful .employee-edit-panel,
-body.theme-colorful .shift-edit-panel {
+body.theme-colorful .employee-edit-panel {
     border-top-color: rgb(var(--theme-highlight) / 0.20);
 
     background:
         linear-gradient(135deg, rgb(var(--theme-primary) / 0.06), rgb(var(--theme-tertiary) / 0.04)),
         rgba(0, 0, 0, 0.18);
-}
-
-body.theme-colorful .shift-tag {
-    background:
-        linear-gradient(135deg, rgb(var(--theme-primary) / 0.22), rgb(var(--theme-secondary) / 0.18)),
-        #10233e;
-
-    border-color: rgb(var(--theme-highlight) / 0.36);
-    color: #e8fbff;
-}
-
-body.theme-colorful .shift-tag.muted {
-    background: rgba(255, 255, 255, 0.06);
-    border-color: rgba(126, 177, 255, 0.24);
-    color: #b8cce0;
 }
 
 body.theme-colorful .manage-card button.danger-button,
@@ -944,6 +882,15 @@ body.theme-colorful .compact-chip button.small-delete-button:hover {
 }
 
 @media (width <= 640px) {
+    .shift-workspace,
+    .shift-editor-group {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .shift-workspace-list {
+        max-height: 14rem;
+    }
+
     .manage-page {
         padding: 12px;
     }

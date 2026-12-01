@@ -3,8 +3,8 @@ import type { Locator, Page } from '@playwright/test';
 export class ManagementPage {
   constructor(private readonly page: Page) {}
 
-  async open(): Promise<void> {
-    await this.page.goto('/manage?year=2026&month=11');
+  async open(section = 'employees'): Promise<void> {
+    await this.page.goto(`/manage?year=2026&month=11&section=${section}`);
   }
 
   employee(name: string): Locator {
@@ -14,9 +14,15 @@ export class ManagementPage {
   }
 
   shift(code: string): Locator {
-    return this.page.locator('details.shift-details-card').filter({
-      has: this.page.locator('summary').getByText(code, { exact: true }),
+    return this.page.locator('button[data-shift-id]').filter({
+      has: this.page.getByText(code, { exact: true }),
     });
+  }
+
+  async shiftEditor(code: string): Promise<Locator> {
+    const item = this.shift(code);
+    await item.click();
+    return this.page.locator(`#${await item.getAttribute('aria-controls')}`);
   }
 
   async createEmployee(name: string, vacationHours: number): Promise<void> {
@@ -26,7 +32,12 @@ export class ManagementPage {
     await form.getByRole('button', { name: 'Dolgozó hozzáadása' }).click();
   }
 
-  recordId(card: Locator, editPath: string): Promise<string> {
+  async recordId(card: Locator, editPath: string): Promise<string> {
+    if (editPath === '/shift-types/update') {
+      const id = await card.getAttribute('data-shift-id');
+      if (!id) throw new Error('Shift has no record ID');
+      return id;
+    }
     return card.locator(`form[action="${editPath}"] input[name="id"]`).inputValue();
   }
 }
