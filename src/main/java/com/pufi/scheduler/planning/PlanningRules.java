@@ -1,0 +1,43 @@
+package com.pufi.scheduler.planning;
+
+import jakarta.persistence.Embeddable;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+
+@Embeddable
+public record PlanningRules(Integer weekdayDay, Integer weekdayNight, Integer weekendDay, Integer weekendNight,
+                            Integer holidayDay, Integer holidayNight, Boolean holidayOverridesWeekend,
+                            Integer elapsedRestMinutes,
+                            @Enumerated(EnumType.STRING) Mode calendarRestMode, Integer calendarRestDays,
+                            Integer calendarRestWeight, Boolean calendarRestBlocksStandby,
+                            @Enumerated(EnumType.STRING) Mode sundayRestMode, Integer sundayRestMinimum,
+                            Integer sundayRestWeight, Boolean standbyPreventsSundayRest,
+                            Boolean vacationCountsAsSundayRest) {
+    public enum Mode { OFF, REQUIRED, PREFERRED }
+
+    public PlanningRules {
+        holidayOverridesWeekend = Boolean.TRUE.equals(holidayOverridesWeekend);
+        calendarRestBlocksStandby = Boolean.TRUE.equals(calendarRestBlocksStandby);
+        standbyPreventsSundayRest = Boolean.TRUE.equals(standbyPreventsSundayRest);
+        vacationCountsAsSundayRest = Boolean.TRUE.equals(vacationCountsAsSundayRest);
+    }
+
+    public boolean isValid() {
+        return within(weekdayDay, 1000) && within(weekdayNight, 1000)
+                && within(weekendDay, 1000) && within(weekendNight, 1000)
+                && within(holidayDay, 1000) && within(holidayNight, 1000)
+                && within(elapsedRestMinutes, 1440)
+                && validPolicy(calendarRestMode, calendarRestDays, 31, calendarRestWeight)
+                && validPolicy(sundayRestMode, sundayRestMinimum, 5, sundayRestWeight);
+    }
+
+    private static boolean within(Integer value, int maximum) {
+        return value == null || value >= 0 && value <= maximum;
+    }
+
+    private static boolean validPolicy(Mode mode, Integer amount, int maximum, Integer weight) {
+        return mode != null && within(amount, maximum) && within(weight, 10000)
+                && (mode == Mode.OFF || amount != null && amount > 0)
+                && (mode != Mode.PREFERRED || weight != null && weight > 0);
+    }
+}

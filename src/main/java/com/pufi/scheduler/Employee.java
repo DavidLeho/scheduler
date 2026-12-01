@@ -1,6 +1,10 @@
 package com.pufi.scheduler;
 
+import com.pufi.scheduler.planning.PlanningTeam;
 import jakarta.persistence.ElementCollection;
+import jakarta.persistence.ManyToOne;
+import java.util.HashSet;
+import java.util.Set;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -22,6 +26,26 @@ public class Employee {
 
     @ElementCollection
     private List<String> skills = new ArrayList<>();
+
+    @ManyToOne
+    private PlanningTeam planningTeam;
+
+    @ElementCollection
+    private Set<Long> eligibleShiftIds = new HashSet<>();
+
+    private Boolean standbyEligible;
+
+    public PlanningTeam getPlanningTeam() { return planningTeam; }
+
+    public Set<Long> getEligibleShiftIds() { return eligibleShiftIds; }
+
+    public boolean isStandbyEligible() { return Boolean.TRUE.equals(standbyEligible); }
+
+    public void configurePlanning(PlanningTeam team, Set<Long> shiftIds, boolean eligibleForStandby) {
+        planningTeam = team;
+        eligibleShiftIds = new HashSet<>(shiftIds);
+        standbyEligible = eligibleForStandby;
+    }
 
     public Employee() {
     }

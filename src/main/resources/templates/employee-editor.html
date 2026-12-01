@@ -25,6 +25,25 @@
         </label>
       </div>
     </fieldset>
+    <fieldset class="manage-editor-group">
+      <legend>Automatikus tervezés</legend>
+      <label>Csapat
+        <select name="teamId">
+          <option value="0">Nincs csapat</option>
+          <option th:each="team : ${planningTeams}" th:value="${team.id}" th:text="${team.name}"
+                  th:selected="${employee?.planningTeam?.id == team.id}"></option>
+        </select>
+      </label>
+      <label><input type="checkbox" name="standbyEligible" value="true"
+                    th:checked="${employee?.standbyEligible == true}"> Készenlétre beosztható</label>
+      <div class="skill-checkboxes manage-editor-wide" role="group" aria-label="Tervezhető műszaktípusok">
+        <label th:each="shift : ${manageableShiftTypes}">
+          <input type="checkbox" name="eligibleShiftIds" th:value="${shift.id}"
+                 th:checked="${employee != null and employee.eligibleShiftIds.contains(shift.id)}">
+          <span th:text="${shift.code}"></span>
+        </label>
+      </div>
+    </fieldset>
     <div class="manage-editor-actions">
       <button type="button" class="month-button" data-editor-cancel>Mégse</button>
       <button type="submit" class="month-button" th:text="${employee == null ? 'Dolgozó hozzáadása' : 'Mentés'}"></button>

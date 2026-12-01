@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="hu" xmlns:th="http://www.thymeleaf.org">
+<body>
+<section class="manage-card" th:fragment="workspace">
+  <h2>Csapatok</h2>
+  <ul th:if="${!planningTeams.isEmpty()}">
+    <li th:each="team : ${planningTeams}" th:text="${team.name}"></li>
+  </ul>
+  <form class="skill-form" action="/planning-teams" method="post">
+    <input type="hidden" name="year" th:value="${year}">
+    <input type="hidden" name="month" th:value="${month}">
+    <label>Csapatnév <input name="name" maxlength="100" required></label>
+    <button class="month-button" type="submit">Csapat létrehozása</button>
+  </form>
+  <div class="manage-workspace-heading">
+    <h2>Szabályprofilok</h2>
+    <button th:if="${!planningTeams.isEmpty()}" class="month-button" type="button" data-editor-new
+            data-editor-target="profile-editor-new" aria-controls="profile-editor-new" aria-pressed="false">Új profil</button>
+  </div>
+  <div class="manage-workspace">
+    <ul class="manage-workspace-list" aria-label="Szabályprofilok">
+      <li th:each="profile : ${planningProfiles}">
+        <button type="button" class="manage-list-item" aria-pressed="false"
+                th:attr="data-editor-target=|profile-editor-${profile.id}|,aria-controls=|profile-editor-${profile.id}|">
+          <strong th:text="${profile.name}"></strong>
+          <span th:text="${profile.team.name}"></span>
+        </button>
+      </li>
+    </ul>
+    <div class="manage-workspace-editors">
+      <p id="manage-workspace-empty" th:text="${planningTeams.isEmpty() ? 'Először hozz létre egy csapatot.' : 'Válassz profilt a szerkesztéshez.'}"></p>
+      <th:block th:if="${!planningTeams.isEmpty()}">
+        <th:block th:replace="~{planning-profiles :: editor(null)}"></th:block>
+      </th:block>
+      <th:block th:each="profile : ${planningProfiles}">
+        <th:block th:replace="~{planning-profiles :: editor(${profile})}"></th:block>
+      </th:block>
+    </div>
+  </div>
+</section>
+<section class="manage-workspace-editor" th:fragment="editor(profile)"
+         th:with="rules=${profile?.rules}" th:id="${profile == null ? 'profile-editor-new' : 'profile-editor-' + profile.id}" hidden>
+  <h3 tabindex="-1" th:text="${profile == null ? 'Új szabályprofil' : profile.name}"></h3>
+  <form action="/planning-profiles" method="post">
+    <input type="hidden" name="year" th:value="${year}">
+    <input type="hidden" name="month" th:value="${month}">
+    <input th:if="${profile != null}" type="hidden" name="id" th:value="${profile.id}">
+    <input th:if="${profile != null}" type="hidden" name="teamId" th:value="${profile.team.id}">
+    <fieldset class="manage-editor-group">
+      <legend>Alapadatok</legend>
+      <label>Profilnév <input name="name" maxlength="100" th:value="${profile?.name}" required></label>
+      <label th:if="${profile == null}">Csapat
+        <select name="teamId" required>
+          <option value="">Válassz csapatot</option>
+          <option th:each="team : ${planningTeams}" th:value="${team.id}" th:text="${team.name}"></option>
+        </select>
+      </label>
+      <p th:if="${profile != null}" th:text="${profile.team.name}"></p>
+    </fieldset>
+    <fieldset class="manage-editor-group">
+      <legend>Minimumlétszám (kötelező)</legend>
+        <label>Hétköznap nappal<input type="number" name="weekdayDay" min="0" max="1000" th:value="${rules == null ? null : rules.weekdayDay()}"></label>
+        <label>Hétköznap éjjel<input type="number" name="weekdayNight" min="0" max="1000" th:value="${rules == null ? null : rules.weekdayNight()}"></label>
+        <label>Hétvégén nappal<input type="number" name="weekendDay" min="0" max="1000" th:value="${rules == null ? null : rules.weekendDay()}"></label>
+        <label>Hétvégén éjjel<input type="number" name="weekendNight" min="0" max="1000" th:value="${rules == null ? null : rules.weekendNight()}"></label>
+        <label>Ünnepnap nappal<input type="number" name="holidayDay" min="0" max="1000" th:value="${rules == null ? null : rules.holidayDay()}"></label>
+        <label>Ünnepnap éjjel<input type="number" name="holidayNight" min="0" max="1000" th:value="${rules == null ? null : rules.holidayNight()}"></label>
+        <label><input type="checkbox" name="holidayOverridesWeekend" value="true" th:checked="${rules != null and rules.holidayOverridesWeekend()}">Ünnepnap élvez elsőbbséget hétvégén</label>
+    </fieldset>
+    <fieldset class="manage-editor-group">
+      <legend>Műszakok közötti pihenő (kötelező)</legend>
+        <label>Minimum percben<input type="number" name="elapsedRestMinutes" min="0" max="1440" th:value="${rules == null ? null : rules.elapsedRestMinutes()}"></label>
+    </fieldset>
+    <fieldset class="manage-editor-group">
+      <legend>Pihenőnapok kijelölt műszakok után</legend>
+        <label>Mód
+          <select name="calendarRestMode">
+            <option value="OFF" th:selected="${rules == null or rules.calendarRestMode().name() == 'OFF'}">Kikapcsolva</option>
+            <option value="REQUIRED" th:selected="${rules != null and rules.calendarRestMode().name() == 'REQUIRED'}">Kötelező</option>
+            <option value="PREFERRED" th:selected="${rules != null and rules.calendarRestMode().name() == 'PREFERRED'}">Preferencia</option>
+          </select>
+        </label>
+        <label>Pihenőnapok száma<input type="number" name="calendarRestDays" min="0" max="31" th:value="${rules == null ? null : rules.calendarRestDays()}"></label>
+        <label>Preferencia súlya<input type="number" name="calendarRestWeight" min="0" max="10000" th:value="${rules == null ? null : rules.calendarRestWeight()}"></label>
+        <label><input type="checkbox" name="calendarRestBlocksStandby" value="true" th:checked="${rules != null and rules.calendarRestBlocksStandby()}">Készenlétet is kizár</label>
+      <div class="skill-checkboxes manage-editor-wide" role="group" aria-label="Pihenőnapot kiváltó műszakok">
+        <label th:each="shift : ${manageableShiftTypes}">
+          <input type="checkbox" name="restTriggerShiftIds" th:value="${shift.id}"
+                 th:checked="${profile != null and profile.restTriggerShiftIds.contains(shift.id)}">
+          <span th:text="${shift.code}"></span>
+        </label>
+      </div>
+    </fieldset>
+    <fieldset class="manage-editor-group">
+      <legend>Szabad vasárnapok</legend>
+        <label>Mód
+          <select name="sundayRestMode">
+            <option value="OFF" th:selected="${rules == null or rules.sundayRestMode().name() == 'OFF'}">Kikapcsolva</option>
+            <option value="REQUIRED" th:selected="${rules != null and rules.sundayRestMode().name() == 'REQUIRED'}">Kötelező</option>
+            <option value="PREFERRED" th:selected="${rules != null and rules.sundayRestMode().name() == 'PREFERRED'}">Preferencia</option>
+          </select>
+        </label>
+        <label>Minimum havonta<input type="number" name="sundayRestMinimum" min="0" max="5" th:value="${rules == null ? null : rules.sundayRestMinimum()}"></label>
+        <label>Preferencia súlya<input type="number" name="sundayRestWeight" min="0" max="10000" th:value="${rules == null ? null : rules.sundayRestWeight()}"></label>
+        <label><input type="checkbox" name="standbyPreventsSundayRest" value="true" th:checked="${rules != null and rules.standbyPreventsSundayRest()}">Készenlét mellett nem szabad a vasárnap</label>
+        <label><input type="checkbox" name="vacationCountsAsSundayRest" value="true" th:checked="${rules != null and rules.vacationCountsAsSundayRest()}">A szabadság szabad vasárnapnak számít</label>
+    </fieldset>
+    <div class="manage-editor-actions">
+      <button type="button" class="month-button" data-editor-cancel>Mégse</button>
+      <button type="submit" class="month-button">Mentés</button>
+    </div>
+  </form>
+</section>
+</body>
+</html>

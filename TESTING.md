@@ -104,6 +104,7 @@ test('BR-012 saves a normal shift', async ({ calendar, testData }) => {
 | Spec | Tests and rules |
 | --- | --- |
 | [calendar.spec.ts](e2e/tests/calendar.spec.ts) | Calendar load and both directions of navigation across December–January (BR-017), plus theme and palette persistence, shared accents and mobile palette selection (BR-023). |
+| [planning-profiles.spec.ts](e2e/tests/planning-profiles.spec.ts) | Creates and edits a team rule profile and verifies that employee team membership and eligible shift types persist. |
 | [management.spec.ts](e2e/tests/management.spec.ts) | Employee creation with a vacation allocation (BR-002), skill editing and cancellation, shift planning field persistence, and creating a shift and canceling an unsaved edit in the narrow layout (BR-007). |
 | [assignments.spec.ts](e2e/tests/assignments.spec.ts) | Creation, replacement and reload (BR-012), clearing and persistence of deletion (BR-013), independent normal and standby rows (BR-010/BR-011), two-day rest locks and immediate release, both themes, month and year boundaries, and rest markers preserved after a reported conflict (BR-014/BR-015). |
 | [shift-picker.spec.ts](e2e/tests/shift-picker.spec.ts) | Color groups, ascending hours, code tie-breaks and consistent ordering across employees, dates and both assignment rows (BR-025). |

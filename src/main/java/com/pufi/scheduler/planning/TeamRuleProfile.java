@@ -1,0 +1,63 @@
+package com.pufi.scheduler.planning;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Embedded;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
+import jakarta.persistence.Version;
+import java.util.HashSet;
+import java.util.Set;
+
+@Entity
+@Table(uniqueConstraints = @UniqueConstraint(columnNames = {"team_id", "name"}))
+public class TeamRuleProfile {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Version
+    private Long version;
+
+    @ManyToOne(optional = false)
+    private PlanningTeam team;
+
+    @Column(nullable = false, length = 100)
+    private String name;
+
+    @Embedded
+    private PlanningRules rules;
+
+    @ElementCollection
+    private Set<Long> restTriggerShiftIds = new HashSet<>();
+
+    protected TeamRuleProfile() {}
+
+    public TeamRuleProfile(PlanningTeam team) {
+        this.team = team;
+    }
+
+    public void update(String name, PlanningRules rules, Set<Long> restTriggerShiftIds) {
+        this.name = name;
+        this.rules = rules;
+        this.restTriggerShiftIds.clear();
+        this.restTriggerShiftIds.addAll(restTriggerShiftIds);
+    }
+
+    public Long getId() { return id; }
+
+    public Long getVersion() { return version; }
+
+    public PlanningTeam getTeam() { return team; }
+
+    public String getName() { return name; }
+
+    public PlanningRules getRules() { return rules; }
+
+    public Set<Long> getRestTriggerShiftIds() { return restTriggerShiftIds; }
+}

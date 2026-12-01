@@ -1,0 +1,49 @@
+import { randomUUID } from 'node:crypto';
+
+import { expect, test } from '../fixtures/test.js';
+
+test('saves and edits the rules of a team profile', async ({ management, page, testData }) => {
+  const teamName = `E2E Team ${randomUUID()}`;
+  const profileName = 'Day coverage';
+  const employee = await testData.createEmployee();
+  const shift = await testData.createShift(12);
+
+  await management.open('profiles');
+  await page.getByLabel('Csapatnév').fill(teamName);
+  await page.getByRole('button', { name: 'Csapat létrehozása' }).click();
+  await page.getByRole('button', { name: 'Új profil' }).click();
+
+  const newProfile = page.locator('#profile-editor-new');
+  await newProfile.getByRole('combobox', { name: 'Csapat', exact: true }).selectOption({ label: teamName });
+  await newProfile.getByLabel('Profilnév').fill(profileName);
+  await newProfile.getByLabel('Hétköznap nappal').fill('2');
+  const rest = newProfile.getByRole('group', { name: 'Pihenőnapok kijelölt műszakok után' });
+  await rest.getByRole('combobox', { name: 'Mód' }).selectOption('PREFERRED');
+  await rest.getByLabel('Pihenőnapok száma').fill('2');
+  await rest.getByLabel('Preferencia súlya').fill('5');
+  await rest.getByLabel(shift, { exact: true }).check();
+  await newProfile.getByRole('button', { name: 'Mentés' }).click();
+
+  const profile = page.getByRole('button', { name: new RegExp(profileName) });
+  await profile.click();
+  const editor = page.locator(`#${await profile.getAttribute('aria-controls')}`);
+  const savedRest = editor.getByRole('group', { name: 'Pihenőnapok kijelölt műszakok után' });
+  await expect(savedRest.getByRole('combobox', { name: 'Mód' })).toHaveValue('PREFERRED');
+  await expect(savedRest.getByLabel(shift, { exact: true })).toBeChecked();
+  await expect(savedRest.getByLabel('Preferencia súlya')).toHaveValue('5');
+  await editor.getByLabel('Hétköznap nappal').fill('3');
+  await editor.getByRole('button', { name: 'Mentés' }).click();
+  await profile.click();
+  await expect(editor.getByLabel('Hétköznap nappal')).toHaveValue('3');
+
+  await management.open();
+  const employeeButton = management.employee(employee.name);
+  await employeeButton.click();
+  const employeeEditor = page.locator(`#${await employeeButton.getAttribute('aria-controls')}`);
+  await employeeEditor.getByRole('combobox', { name: 'Csapat', exact: true }).selectOption({ label: teamName });
+  await employeeEditor.getByLabel(shift, { exact: true }).check();
+  await employeeEditor.getByRole('button', { name: 'Mentés' }).click();
+  await employeeButton.click();
+  await expect(employeeEditor.getByRole('combobox', { name: 'Csapat', exact: true }).locator('option:checked')).toHaveText(teamName);
+  await expect(employeeEditor.getByLabel(shift, { exact: true })).toBeChecked();
+});

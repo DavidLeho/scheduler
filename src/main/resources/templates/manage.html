@@ -39,6 +39,8 @@
      th:href="@{/manage(year=${year},month=${month},section='shifts')}">Műszaktípusok</a>
   <a class="month-button" th:aria-current="${section == 'skills' ? 'page' : null}"
      th:href="@{/manage(year=${year},month=${month},section='skills')}">Készségek</a>
+  <a class="month-button" th:aria-current="${section == 'profiles' ? 'page' : null}"
+     th:href="@{/manage(year=${year},month=${month},section='profiles')}">Szabályprofilok</a>
 </nav>
 
 <div class="message-area">
@@ -52,6 +54,9 @@
 </div>
 
 <main class="manage-grid">
+  <th:block th:if="${section == 'profiles'}">
+    <th:block th:replace="~{planning-profiles :: workspace}"></th:block>
+  </th:block>
 
   <section class="manage-card manage-shifts-card" th:if="${section == 'shifts'}">
     <div class="manage-workspace-heading">

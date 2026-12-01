@@ -18,6 +18,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import com.pufi.scheduler.planning.PlanningTeam;
+import com.pufi.scheduler.planning.PlanningTeamRepository;
+import com.pufi.scheduler.planning.TeamRuleProfileRepository;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -40,6 +43,8 @@ public class CalendarController {
     private final ShiftTypeRepository shiftTypeRepository;
     private final SpecialDayRepository specialDayRepository;
     private final MandatoryRestRule mandatoryRestRule;
+    private final PlanningTeamRepository planningTeams;
+    private final TeamRuleProfileRepository planningProfiles;
 
     public CalendarController(
             EmployeeRepository employeeRepository,
@@ -47,7 +52,9 @@ public class CalendarController {
             SkillRepository skillRepository,
             ShiftTypeRepository shiftTypeRepository,
             SpecialDayRepository specialDayRepository,
-            MandatoryRestRule mandatoryRestRule
+            MandatoryRestRule mandatoryRestRule,
+            PlanningTeamRepository planningTeams,
+            TeamRuleProfileRepository planningProfiles
     ) {
         this.employeeRepository = employeeRepository;
         this.assignmentRepository = assignmentRepository;
@@ -55,6 +62,8 @@ public class CalendarController {
         this.shiftTypeRepository = shiftTypeRepository;
         this.specialDayRepository = specialDayRepository;
         this.mandatoryRestRule = mandatoryRestRule;
+        this.planningTeams = planningTeams;
+        this.planningProfiles = planningProfiles;
 
         if (skillRepository.count() == 0) {
             skillRepository.save(new Skill("A", "entry fragger"));
@@ -145,7 +154,12 @@ public class CalendarController {
         model.addAttribute("skillObjects", skillRepository.findAll());
         model.addAttribute("shiftTypes", shiftTypeRepository.findAll());
         model.addAttribute("manageableShiftTypes", getManageableShiftTypes());
-        model.addAttribute("section", "shifts".equals(section) || "skills".equals(section) ? section : "employees");
+        model.addAttribute("planningTeams", planningTeams.findAllByOrderByNameAsc());
+        if ("profiles".equals(section)) {
+            model.addAttribute("planningProfiles", planningProfiles.findAllByOrderByTeamNameAscNameAsc());
+        }
+        model.addAttribute("section", section != null && Set.of("shifts", "skills", "profiles").contains(section)
+                ? section : "employees");
 
         return "manage";
     }
@@ -298,6 +312,9 @@ public class CalendarController {
     public String addEmployee(
             @RequestParam String name,
             @RequestParam(required = false) List<String> selectedSkills,
+            @RequestParam(required = false) Long teamId,
+            @RequestParam(required = false) Set<Long> eligibleShiftIds,
+            @RequestParam(defaultValue = "false") boolean standbyEligible,
             @RequestParam Integer vacationHours,
             @RequestParam Integer year,
             @RequestParam Integer month,
@@ -324,7 +341,11 @@ public class CalendarController {
             selectedSkills = new ArrayList<>();
         }
 
-        employeeRepository.save(new Employee(cleanedName, selectedSkills, vacationHours));
+        Employee employee = new Employee(cleanedName, selectedSkills, vacationHours);
+        if (!configurePlanning(employee, teamId, eligibleShiftIds, standbyEligible, redirectAttributes)) {
+            return redirectToManage(year, month);
+        }
+        employeeRepository.save(employee);
 
         redirectAttributes.addFlashAttribute("successMessage", "Dolgozó sikeresen hozzáadva: " + cleanedName);
 
@@ -336,6 +357,9 @@ public class CalendarController {
             @RequestParam Long id,
             @RequestParam String name,
             @RequestParam(required = false) List<String> selectedSkills,
+            @RequestParam(required = false) Long teamId,
+            @RequestParam(required = false) Set<Long> eligibleShiftIds,
+            @RequestParam(defaultValue = "false") boolean standbyEligible,
             @RequestParam Integer vacationHours,
             @RequestParam Integer year,
             @RequestParam Integer month,
@@ -369,6 +393,9 @@ public class CalendarController {
             selectedSkills = new ArrayList<>();
         }
 
+        if (!configurePlanning(employee, teamId, eligibleShiftIds, standbyEligible, redirectAttributes)) {
+            return redirectToManage(year, month);
+        }
         employee.setName(cleanedName);
         employee.setVacationHours(vacationHours);
         employee.setSkills(selectedSkills);
@@ -378,6 +405,21 @@ public class CalendarController {
         redirectAttributes.addFlashAttribute("successMessage", "Dolgozó sikeresen módosítva: " + cleanedName);
 
         return redirectToManage(year, month);
+    }
+
+    private boolean configurePlanning(Employee employee, Long teamId, Set<Long> eligibleShiftIds,
+                                      boolean standbyEligible, RedirectAttributes redirect) {
+        if (teamId == null) {
+            return true;
+        }
+        PlanningTeam team = teamId == 0 ? null : planningTeams.findById(teamId).orElse(null);
+        Set<Long> eligible = eligibleShiftIds == null ? Set.of() : eligibleShiftIds;
+        if ((teamId != 0 && team == null) || shiftTypeRepository.findAllById(eligible).size() != eligible.size()) {
+            redirect.addFlashAttribute("errorMessage", "A kiválasztott csapat vagy műszaktípus nem található.");
+            return false;
+        }
+        employee.configurePlanning(team, eligible, standbyEligible);
+        return true;
     }
 
     @PostMapping("/employees/delete")
