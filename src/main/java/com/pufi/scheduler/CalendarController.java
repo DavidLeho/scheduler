@@ -129,6 +129,9 @@ public class CalendarController {
         model.addAttribute("employees", employeeRepository.findAll());
         model.addAttribute("shiftTypes", shiftTypeRepository.findAll());
 
+        var profiles = planningProfiles.findAllByOrderByTeamNameAscNameAsc();
+        model.addAttribute("planningProfiles", profiles);
+        model.addAttribute("teamsWithProfiles", profiles.stream().map(profile -> profile.getTeam()).distinct().toList());
         return "calendar";
     }
 

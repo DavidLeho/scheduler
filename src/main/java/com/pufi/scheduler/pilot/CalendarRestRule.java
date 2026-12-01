@@ -6,7 +6,10 @@ final class CalendarRestRule implements SolverRule {
 
     @Override
     public void addTo(PlanningModel schedule) {
-        RuleProfile.CalendarRest rest = schedule.problem.profile().calendarRest();
+        addTo(schedule, schedule.problem.profile().calendarRest());
+    }
+
+    void addTo(PlanningModel schedule, RuleProfile.CalendarRest rest) {
         schedule.constrainPairs((first, second) -> blocks(first, second, rest) || blocks(second, first, rest),
                 rest.policy(), "calendar_rest");
     }

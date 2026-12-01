@@ -6,7 +6,7 @@ Scheduler is a Hungarian-language web application for maintaining employee shift
 
 - Monthly calendar with previous and next month navigation and a month/year picker.
 - Per-cell assignment, replacement and clearing. The server checks layer compatibility and enforces two calendar days of rest after a 24-hour shift in either row.
-- An initial automatic scheduling preview for the displayed month, with explicit acceptance or discard.
+- Automatic scheduling for the displayed month using configurable team profiles, with preview, acceptance and discard.
 - Confirmed bulk clearing of the displayed month's assignments, including standby and vacation markers.
 - Employee, skill and shift-type management. Shift types carry hours and night, standby and home-office flags.
 - Default holidays for the years displayed, with manual holiday toggling.
@@ -79,15 +79,23 @@ Hibernate updates the schema at startup. The checked-in SQL then adds the assign
 
 Use **Excel export** on the management page or open [the export endpoint](http://localhost:8080/export/excel). It downloads `scheduler-export.xlsx` with four worksheets. The workbook covers the full dataset regardless of the month selected in the calendar. It contains employee data and should be handled accordingly. [Export rules](BUSINESS_RULES.md#br-021--excel-export)
 
+## Automatic team planning
+
+1. Open **Tervezési adatok → Szabályprofilok** to create a team and save its staffing and rest settings.
+2. In **Műszaktípusok**, configure times, credited work or standby hours, and staffing contribution for the shift types the team will use. In **Dolgozók**, assign each team member and select their eligible types.
+3. Open the desired month and choose **Automatikus beosztás**. Select the team and its profile, then create the preview. Review the proposed additions and the count of existing assignments. Accept to save or discard to close.
+
+The app uses the OR-Tools CP-SAT engine for team profiles. Maven downloads its Java and platform dependencies when building. See [Planning engine and acceptance tests](planning-pilot/README.md).
+
 ## Known limitations
 
 - The default project configuration has no application login or authorization and enables the database console. Treat it as local development configuration.
 - The calendar fetches all assignments and matches them to visible cells in the browser.
-- Automatic scheduling is a demonstration that proposes at most one normal shift on a day without existing normal work. Staffing, skills coverage and workload balancing are outside this version.
+- Team-based automatic planning supports minimum day and night staffing, elapsed rest, after-shift rest, and free Sundays. Skills coverage and workload balancing are pending. The initial demonstration remains available in the team selector.
 - Vacation remaining is a selected-month calculation against a stored base. A cumulative annual vacation ledger is absent.
 - Shift metadata is read from the current shift type, so catalog edits can alter historical display and totals.
 - The workbook is an export of four record sets. There is no import workflow or special-day worksheet.
-- The initial Chromium suite covers the main calendar and assignment workflows. Holiday changes, skill management and Excel export still lack dedicated browser coverage.
+- The initial Chromium suite covers the main calendar and assignment workflows. Holiday changes and Excel export still lack dedicated browser coverage.
 
 ## Developer documentation
 

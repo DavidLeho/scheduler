@@ -107,8 +107,21 @@ final class PlanningModel {
         }
     }
 
-    void setObjective() {
-        if (hasPenalties) model.minimize(penalties);
+    void setObjective(boolean minimizeAdditions) {
+        if (!minimizeAdditions) {
+            if (hasPenalties) model.minimize(penalties);
+            return;
+        }
+
+        // Give any one-point improvement in the profile score precedence over all extra shifts.
+        var objective = LinearExpr.newBuilder();
+        objective.addTerm(penalties, choices.size() + 1L);
+        for (Choice choice : choices.values()) {
+            if (!problem.fixed().contains(choice.placement())) {
+                objective.add(choice.selected());
+            }
+        }
+        model.minimize(objective);
     }
 
     private Choice add(Placement placement, ShiftType shift) {

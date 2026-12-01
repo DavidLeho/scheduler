@@ -38,7 +38,8 @@ final class StaffingRule implements SolverRule {
     }
 
     private DayType dayType(PlanningProblem problem, LocalDate date) {
-        boolean weekend = date.getDayOfWeek() == DayOfWeek.SATURDAY || date.getDayOfWeek() == DayOfWeek.SUNDAY;
+        boolean weekend = !problem.workingDays().contains(date)
+                && (date.getDayOfWeek() == DayOfWeek.SATURDAY || date.getDayOfWeek() == DayOfWeek.SUNDAY);
         if (problem.holidays().contains(date) && (!weekend || problem.profile().holidayOverridesWeekend())) {
             return DayType.HOLIDAY;
         }

@@ -88,6 +88,29 @@
     margin-bottom: 8px;
 }
 
+.schedule-planning-options {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 8px 12px;
+    align-items: center;
+    margin: 16px 0;
+}
+
+.schedule-planning-options select {
+    min-width: 0;
+    width: 100%;
+    padding: 6px;
+    color: inherit;
+    background: var(--modal-input-bg, #252b35);
+    border: 1px solid var(--panel-border-color);
+    border-radius: 6px;
+}
+
+.schedule-planning-options button {
+    grid-column: 2;
+    justify-self: start;
+}
+
 .schedule-planning-list {
     max-height: min(50dvh, 24rem);
     overflow: auto;

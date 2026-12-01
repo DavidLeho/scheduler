@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import type { APIRequestContext } from '@playwright/test';
 
 import { expect, test } from '../fixtures/test.js';
@@ -19,6 +21,8 @@ test('BR-026 previews the displayed month and discards without saving', async ({
 
   await page.getByRole('button', { name: 'Automatikus beosztás', exact: true }).click();
   const preview = page.getByRole('dialog', { name: 'Automatikus beosztás előnézete' });
+  await preview.getByRole('combobox', { name: 'Csapat' }).selectOption('demo');
+  await preview.getByRole('button', { name: 'Előnézet készítése' }).click();
   await expect(preview.getByRole('row')).toHaveCount(29);
   await expect(preview.getByRole('cell', { name: '2033-02-01' })).toBeVisible();
   await expect(preview.getByRole('cell', { name: '2033-02-28' })).toBeAttached();
@@ -32,9 +36,12 @@ test('BR-026 previews the displayed month and discards without saving', async ({
 test('BR-026 accepts the preview and displays the saved assignments', async ({ calendar, page, request }) => {
   await calendar.open(2033, 3);
   const before = await assignments(request);
+  await page.getByRole('button', { name: 'Automatikus beosztás', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('combobox', { name: 'Csapat' }).selectOption('demo');
   const [previewResponse] = await Promise.all([
     page.waitForResponse(response => new URL(response.url()).pathname === '/schedule-planning/preview'),
-    page.getByRole('button', { name: 'Automatikus beosztás', exact: true }).click(),
+    dialog.getByRole('button', { name: 'Előnézet készítése' }).click(),
   ]);
   expect(previewResponse.ok()).toBe(true);
   const { suggestions }: { suggestions: Suggestion[] } = await previewResponse.json();
@@ -62,4 +69,101 @@ test('BR-026 accepts the preview and displays the saved assignments', async ({ c
       expect(['OK', 'NOT_FOUND']).toContain(await response.text());
     }
   }
+});
+
+
+test('BR-028 plans for the selected team and keeps manual entries on discard and acceptance', async ({
+  calendar, management, page, request, testData,
+}) => {
+  const teamName = `E2E Team ${randomUUID()}`;
+  const worker = await testData.createEmployee();
+  const outsider = await testData.createEmployee();
+  const code = await testData.createShift(12);
+  await management.open('shifts');
+  const type = await management.shiftEditor(code);
+  const shiftId = await management.recordId(management.shift(code), '/shift-types/update');
+  await type.getByLabel('Kezdés').fill('08:00');
+  await type.getByLabel('Befejezés', { exact: true }).fill('20:00');
+  await type.getByLabel('Elszámolt munkaóra').fill('12');
+  await type.getByRole('combobox', { name: 'Nappali létszámba számít' }).selectOption('true');
+  await type.getByRole('button', { name: 'Mentés' }).click();
+
+  await management.open('profiles');
+  await page.getByLabel('Csapatnév').fill(teamName);
+  await page.getByRole('button', { name: 'Csapat létrehozása' }).click();
+  await page.getByRole('button', { name: 'Új profil' }).click();
+  const profile = page.locator('#profile-editor-new');
+  const team = profile.getByRole('combobox', { name: 'Csapat' });
+  await team.selectOption({ label: teamName });
+  const teamId = await team.inputValue();
+  await profile.getByLabel('Profilnév').fill('Coverage');
+  for (const label of ['Hétköznap nappal', 'Hétvégén nappal', 'Ünnepnap nappal']) {
+    await profile.getByLabel(label).fill('1');
+  }
+  await profile.getByRole('button', { name: 'Mentés' }).click();
+  await expect(page.getByText('A szabályprofil mentve.')).toBeVisible();
+
+  const employeeUpdate = await request.post('/employees/update', {
+    form: { id: worker.id, name: worker.name, vacationHours: '32', teamId, eligibleShiftIds: shiftId,
+      year: '2034', month: '2' },
+    maxRedirects: 0,
+  });
+  expect(employeeUpdate.status()).toBe(302);
+
+  const firstDay = '2034-02-01';
+  const manual = await request.post('/assignments', {
+    data: { employeeId: Number(worker.id), date: firstDay, shiftTypeId: Number(shiftId), assignmentLayer: 'NORMAL' },
+  });
+  expect(await manual.text()).toBe('CREATED');
+  const before = await assignments(request);
+  await calendar.open(2034, 2);
+  const dialog = page.getByRole('dialog');
+  const open = async () => {
+    await page.getByRole('button', { name: 'Automatikus beosztás', exact: true }).click();
+    await expect(dialog).toContainText('2034. Február');
+    await dialog.getByRole('combobox', { name: 'Csapat' }).selectOption({ label: teamName });
+    await dialog.getByRole('combobox', { name: 'Szabályprofil' }).selectOption({ label: 'Coverage' });
+  };
+  const generate = dialog.getByRole('button', { name: 'Előnézet készítése' });
+  const accept = dialog.getByRole('button', { name: 'Elfogadás' });
+  await open();
+  await generate.click();
+  await expect(dialog.getByRole('status')).toHaveText('1 változatlan beosztás, 27 új javaslat.');
+  await expect(dialog.getByRole('row')).toHaveCount(28);
+  await expect(dialog.getByRole('cell', { name: outsider.name })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Elvetés' }).click();
+  expect(await assignments(request)).toEqual(before);
+
+  await open();
+  await generate.click();
+  await expect(accept).toBeEnabled();
+  const intervening = await request.post('/assignments', {
+    data: { employeeId: Number(worker.id), date: '2034-02-02', shiftTypeId: Number(shiftId), assignmentLayer: 'NORMAL' },
+  });
+  expect(await intervening.text()).toBe('CREATED');
+  const afterEdit = await assignments(request);
+  await accept.click();
+  await expect(dialog.getByRole('status')).toContainText('Az előnézet már nem aktuális.');
+  expect(await assignments(request)).toEqual(afterEdit);
+
+  await generate.click();
+  await expect(dialog.getByRole('status')).toHaveText('2 változatlan beosztás, 26 új javaslat.');
+  await accept.click();
+  await expect(dialog).toBeHidden();
+  await expect(calendar.cell(worker.id, '2034-02-28', 'NORMAL')).toHaveAttribute('data-shift-code', code);
+  const saved = await assignments(request);
+  expect(saved).toHaveLength(before.length + 27);
+  expect(saved).toEqual(expect.arrayContaining(afterEdit));
+
+  await management.open('profiles');
+  await page.getByRole('button', { name: /Coverage/ }).filter({ hasText: teamName }).click();
+  const selectedProfile = page.locator('.manage-workspace-editor:visible');
+  await selectedProfile.getByLabel('Hétköznap nappal').fill('2');
+  await selectedProfile.getByRole('button', { name: 'Mentés' }).click();
+  await calendar.open(2034, 2);
+  await open();
+  await generate.click();
+  await expect(dialog.getByRole('status')).toContainText('nincs megoldás');
+  await expect(accept).toBeDisabled();
+  expect(await assignments(request)).toEqual(saved);
 });

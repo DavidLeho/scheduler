@@ -1,6 +1,6 @@
 # Testing and QA
 
-The project has sixteen JUnit Jupiter tests across four classes and nineteen Playwright Chromium tests. Java tests cover context startup, assignment writes and monthly clearing, mandatory rest, shift planning details and preview acceptance. Browser tests cover core workflows from the calendar and management pages. See [Business rules](BUSINESS_RULES.md) for rule identifiers and [Architecture](ARCHITECTURE.md) for the HTTP and persistence flow.
+The project has sixteen JUnit Jupiter tests across four classes and twenty-two Playwright Chromium tests. Java tests cover context startup, assignment writes and monthly clearing, mandatory rest, shift planning details and preview acceptance. Browser tests cover core workflows from the calendar and management pages. See [Business rules](BUSINESS_RULES.md) for rule identifiers and [Architecture](ARCHITECTURE.md) for the HTTP and persistence flow.
 
 ## Execution
 
@@ -108,7 +108,7 @@ test('BR-012 saves a normal shift', async ({ calendar, testData }) => {
 | [management.spec.ts](e2e/tests/management.spec.ts) | Employee creation with a vacation allocation (BR-002), skill editing and cancellation, shift planning field persistence, and creating a shift and canceling an unsaved edit in the narrow layout (BR-007). |
 | [assignments.spec.ts](e2e/tests/assignments.spec.ts) | Creation, replacement and reload (BR-012), clearing and persistence of deletion (BR-013), independent normal and standby rows (BR-010/BR-011), two-day rest locks and immediate release, both themes, month and year boundaries, and rest markers preserved after a reported conflict (BR-014/BR-015). |
 | [shift-picker.spec.ts](e2e/tests/shift-picker.spec.ts) | Color groups, ascending hours, code tie-breaks and consistent ordering across employees, dates and both assignment rows (BR-025). |
-| [schedule-planning.spec.ts](e2e/tests/schedule-planning.spec.ts) | Preview for the displayed month, discard with identical stored assignments, and accept with newly visible, persisted assignments (BR-026). |
+| [schedule-planning.spec.ts](e2e/tests/schedule-planning.spec.ts) | Initial preview and acceptance (BR-026), team-profile planning (BR-028), team scoping, unchanged manual assignments, discard, stale acceptance and infeasible staffing. |
 | [month-clear.spec.ts](e2e/tests/month-clear.spec.ts) | Confirmation names the visible month, cancellation preserves assignments and acceptance clears both layers while retaining the next month (BR-027). |
 
 ## Regression strategy and boundary analysis

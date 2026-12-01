@@ -8,7 +8,13 @@ import java.util.Objects;
 import java.util.Set;
 
 public record PlanningProblem(YearMonth month, ZoneId zone, RuleProfile profile, List<Employee> employees,
-                              List<ShiftType> shiftTypes, Set<LocalDate> holidays, Set<Placement> fixed) {
+                              List<ShiftType> shiftTypes, Set<LocalDate> holidays, Set<LocalDate> workingDays,
+                              Set<Placement> fixed) {
+
+    public PlanningProblem(YearMonth month, ZoneId zone, RuleProfile profile, List<Employee> employees,
+                           List<ShiftType> shiftTypes, Set<LocalDate> holidays, Set<Placement> fixed) {
+        this(month, zone, profile, employees, shiftTypes, holidays, Set.of(), fixed);
+    }
 
     public PlanningProblem {
         Objects.requireNonNull(month);
@@ -17,6 +23,7 @@ public record PlanningProblem(YearMonth month, ZoneId zone, RuleProfile profile,
         employees = List.copyOf(employees);
         shiftTypes = List.copyOf(shiftTypes);
         holidays = Set.copyOf(holidays);
+        workingDays = Set.copyOf(workingDays);
         fixed = Set.copyOf(fixed);
     }
 

@@ -19,6 +19,10 @@ public record ScheduleEntry(Long employeeId, LocalDate date, String layer, Strin
     }
 
     public boolean isTwentyFourHours() {
+        return isTwentyFourHours(shiftCode, hours);
+    }
+
+    static boolean isTwentyFourHours(String shiftCode, double hours) {
         return Double.compare(hours, 24) == 0 && !isRestCode(shiftCode);
     }
 }

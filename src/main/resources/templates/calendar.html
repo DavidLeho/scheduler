@@ -405,11 +405,27 @@
     <dialog id="schedulePlanningDialog" class="schedule-planning-dialog"
             aria-labelledby="schedulePlanningTitle" aria-describedby="schedulePlanningDescription">
         <h2 id="schedulePlanningTitle">Automatikus beosztás előnézete</h2>
-        <p id="schedulePlanningDescription">Kezdeti javaslat. Mentés előtt nézd át a kiosztott műszakokat.</p>
+        <p id="schedulePlanningDescription" th:text="${'Tervezési időszak: ' + year + '. ' + monthName}"></p>
+        <form id="schedulePlanningOptions" class="schedule-planning-options">
+            <label for="schedulePlanningTeam">Csapat</label>
+            <select id="schedulePlanningTeam">
+                <option th:if="${!planningProfiles.isEmpty()}" value="" selected>Válassz csapatot</option>
+                <option th:each="team : ${teamsWithProfiles}"
+                        th:value="${team.id}" th:text="${team.name}"></option>
+                <option value="demo">Kezdeti javaslat (csapatprofil nélkül)</option>
+            </select>
+            <label for="schedulePlanningProfile">Szabályprofil</label>
+            <select id="schedulePlanningProfile" disabled>
+                <option value="">Válassz profilt</option>
+                <option th:each="profile : ${planningProfiles}" th:value="${profile.id}" th:text="${profile.name}"
+                        th:attr="data-team=${profile.team.id}" hidden></option>
+            </select>
+            <button type="submit" class="month-button" id="schedulePlanningGenerate">Előnézet készítése</button>
+        </form>
         <p id="schedulePlanningStatus" role="status"></p>
         <div id="schedulePlanningList" class="schedule-planning-list" hidden>
             <table>
-                <thead><tr><th scope="col">Dátum</th><th scope="col">Dolgozó</th><th scope="col">Műszak</th></tr></thead>
+                <thead><tr><th scope="col">Dátum</th><th scope="col">Dolgozó</th><th scope="col">Műszak</th><th scope="col">Sor</th></tr></thead>
                 <tbody id="schedulePlanningRows"></tbody>
             </table>
         </div>

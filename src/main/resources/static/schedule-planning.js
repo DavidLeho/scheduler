@@ -1,86 +1,142 @@
-const planningButton = document.getElementById("schedulePlanningButton");
-const planningDialog = document.getElementById("schedulePlanningDialog");
-const planningStatus = document.getElementById("schedulePlanningStatus");
-const planningList = document.getElementById("schedulePlanningList");
-const planningRows = document.getElementById("schedulePlanningRows");
-const planningApply = document.getElementById("schedulePlanningApply");
-const planningDiscard = document.getElementById("schedulePlanningDiscard");
+{
+    const open = document.getElementById("schedulePlanningButton");
+    const dialog = document.getElementById("schedulePlanningDialog");
+    const status = document.getElementById("schedulePlanningStatus");
+    const list = document.getElementById("schedulePlanningList");
+    const rows = document.getElementById("schedulePlanningRows");
+    const apply = document.getElementById("schedulePlanningApply");
+    const discard = document.getElementById("schedulePlanningDiscard");
+    const options = document.getElementById("schedulePlanningOptions");
+    const team = document.getElementById("schedulePlanningTeam");
+    const profile = document.getElementById("schedulePlanningProfile");
+    const generate = document.getElementById("schedulePlanningGenerate");
+    const profileOptions = Array.from(profile.querySelectorAll("option[data-team]"));
+    const profilePlaceholder = profile.options[0];
 
-let planningPreview;
-let previewRequest;
-let applyingPlan = false;
+    let preview;
+    let pending;
+    let saving = false;
 
-planningButton.addEventListener("click", async () => {
-    const { year, month } = planningButton.dataset;
-    const request = new AbortController();
+    function clearPreview() {
+        pending?.abort();
+        preview = null;
+        rows.replaceChildren();
+        list.hidden = true;
+        apply.disabled = true;
+        status.textContent = "";
+    }
 
-    previewRequest?.abort();
-    previewRequest = request;
-    planningPreview = null;
-    planningRows.replaceChildren();
-    planningList.hidden = true;
-    planningApply.disabled = true;
-    planningStatus.textContent = "Előnézet készítése…";
-    planningDialog.showModal();
+    function updateControls() {
+        const profileRequired = team.value !== "demo";
+        profile.disabled = saving || !team.value || !profileRequired;
+        generate.disabled = saving || !team.value || (profileRequired && !profile.value);
+        team.disabled = saving;
+        discard.disabled = saving;
+    }
 
-    try {
+    function selectTeam() {
+        // Detach other teams' options so keyboard navigation stays within the selected team.
+        profile.replaceChildren(profilePlaceholder, ...profileOptions.filter(option => option.dataset.team === team.value));
+        for (const option of profile.options) option.hidden = false;
+        profile.value = "";
+        clearPreview();
+        updateControls();
+    }
+
+    team.addEventListener("change", selectTeam);
+    profile.addEventListener("change", () => {
+        clearPreview();
+        updateControls();
+    });
+    open.addEventListener("click", () => {
+        selectTeam();
+        dialog.showModal();
+    });
+
+    options.addEventListener("submit", async event => {
+        event.preventDefault();
+        if (generate.disabled) return;
+        clearPreview();
+        const request = new AbortController();
+        pending = request;
+        const { year, month } = open.dataset;
         const params = new URLSearchParams({ year, month });
-        const response = await fetch(`/schedule-planning/preview?${params}`, { signal: request.signal, cache: "no-store" });
-        if (!response.ok) throw new Error("Preview request failed");
-        const preview = await response.json();
-        if (request.signal.aborted) return;
-
-        planningPreview = preview;
-        if (!preview.suggestions.length) {
-            planningStatus.textContent = "Erre a hónapra nincs új beosztási javaslat.";
-            return;
+        const demo = team.value === "demo";
+        if (!demo) {
+            params.set("teamId", team.value);
+            params.set("profileId", profile.value);
         }
+        status.textContent = "Előnézet készítése…";
+        try {
+            const response = await fetch(`/schedule-planning/${demo ? "preview" : "team-preview"}?${params}`,
+                { signal: request.signal, cache: "no-store" });
+            if (!response.ok) throw new Error("Preview request failed");
+            const result = await response.json();
+            if (request.signal.aborted) return;
+            if (result.message) {
+                status.textContent = result.message;
+                return;
+            }
+            if (result.status === "INFEASIBLE") {
+                status.textContent = `${result.unchanged} meglévő beosztás. A kötelező szabályok és a meglévő beosztások alapján nincs megoldás.`;
+                return;
+            }
+            if (result.status && !["OPTIMAL", "FEASIBLE"].includes(result.status)) {
+                status.textContent = "A tervező nem adott menthető javaslatot a rendelkezésre álló időben.";
+                return;
+            }
 
-        for (const suggestion of preview.suggestions) {
-            const row = planningRows.insertRow();
-            row.insertCell().textContent = suggestion.date;
-            row.insertCell().textContent = suggestion.employeeName;
-            row.insertCell().textContent = `${suggestion.shiftCode} (${formatHours(suggestion.hours)} óra)`;
+            status.textContent = demo
+                ? `${result.suggestions.length} új beosztás, ${result.skippedDays} nap javaslat nélkül.`
+                : `${result.unchanged} változatlan beosztás, ${result.suggestions.length} új javaslat.`;
+            if (!result.suggestions.length) return;
+            for (const suggestion of result.suggestions) {
+                const row = rows.insertRow();
+                row.insertCell().textContent = suggestion.date;
+                row.insertCell().textContent = suggestion.employeeName;
+                row.insertCell().textContent = `${suggestion.shiftCode} (${formatHours(suggestion.hours)} óra)`;
+                row.insertCell().textContent = suggestion.assignmentLayer === "STANDBY" ? "Készenlét" : "Normál";
+            }
+            preview = { demo, body: demo ? result : { token: result.token } };
+            list.hidden = false;
+            apply.disabled = false;
+        } catch (error) {
+            if (!request.signal.aborted) status.textContent = "Nem sikerült elkészíteni az előnézetet.";
         }
-        planningStatus.textContent = `${preview.suggestions.length} új beosztás, ${preview.skippedDays} nap javaslat nélkül.`;
-        planningList.hidden = false;
-        planningApply.disabled = false;
-    } catch (error) {
-        if (!request.signal.aborted) planningStatus.textContent = "Nem sikerült elkészíteni az előnézetet.";
-    }
-});
+    });
 
-planningDialog.addEventListener("close", () => previewRequest?.abort());
-planningDialog.addEventListener("cancel", event => {
-    if (applyingPlan) event.preventDefault();
-});
+    dialog.addEventListener("close", clearPreview);
+    dialog.addEventListener("cancel", event => {
+        if (saving) event.preventDefault();
+    });
 
-planningApply.addEventListener("click", async () => {
-    if (!planningPreview || applyingPlan) return;
-
-    applyingPlan = true;
-    planningApply.disabled = true;
-    planningDiscard.disabled = true;
-    planningStatus.textContent = "Beosztás mentése…";
-    try {
-        const response = await fetch("/schedule-planning/apply", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(planningPreview)
-        });
-        if (response.status === 409) {
-            planningPreview = null;
-            planningStatus.textContent = "A beosztás vagy a törzsadatok megváltoztak. Vesd el ezt a javaslatot, és készíts új előnézetet.";
-        } else if (response.ok) {
-            window.location.reload();
-        } else {
-            throw new Error("Apply request failed");
+    apply.addEventListener("click", async () => {
+        if (!preview || saving) return;
+        saving = true;
+        apply.disabled = true;
+        updateControls();
+        status.textContent = "Beosztás mentése…";
+        const selected = preview;
+        try {
+            const response = await fetch(selected.demo ? "/schedule-planning/apply" : "/schedule-planning/team-apply", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(selected.body)
+            });
+            if (response.status === 409) {
+                clearPreview();
+                status.textContent = "Az előnézet már nem aktuális. Készíts új előnézetet a mentéshez.";
+            } else if (response.ok) {
+                window.location.reload();
+            } else {
+                throw new Error("Apply request failed");
+            }
+        } catch (error) {
+            clearPreview();
+            status.textContent = "Nem sikerült megerősíteni a mentést. Ellenőrizd a naptárat, majd készíts új előnézetet.";
+        } finally {
+            saving = false;
+            updateControls();
         }
-    } catch (error) {
-        planningStatus.textContent = "Nem sikerült megerősíteni a mentést. Ellenőrizd a naptárat, majd készíts új előnézetet.";
-        planningPreview = null;
-    } finally {
-        applyingPlan = false;
-        planningDiscard.disabled = false;
-    }
-});
+    });
+}

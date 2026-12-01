@@ -226,6 +226,33 @@ The project has no application-level authentication, authorization or configured
 - Hibernate adds the team, profile and shift ID collection tables plus nullable employee planning fields. Existing employees remain unassigned to a planning team until configured.
 - The management page uses `GET /manage?section=profiles` and form posts to `/planning-teams` and `/planning-profiles`. Employee forms persist membership and eligibility through the existing endpoints.
 
+## Team planning request flow
+
+```mermaid
+sequenceDiagram
+    participant UI as Calendar dialog
+    participant API as SchedulePlanningController
+    participant DB as Schedule data
+    participant Solver as CP-SAT
+    UI->>API: GET team-preview (month, team, profile)
+    API->>DB: Read team, profile, shifts, dates and fixed assignments
+    API->>Solver: Solve against the profile and existing rest invariant
+    Solver-->>API: Result status and month placements
+    API-->>UI: Preview, unchanged count and acceptance token
+    opt Accept
+        UI->>API: POST team-apply (token)
+        API->>DB: Lock and recheck relevant inputs
+        DB-->>API: Current state
+        API->>DB: Insert proposed additions atomically if inputs match
+        API-->>UI: 204 saved or 409 outdated
+    end
+```
+
+- [TeamPlanningInput](src/main/java/com/pufi/scheduler/planning/TeamPlanningInput.java) maps persisted settings and shift details to the engine. A configured team's employees and adjacent fixed assignments are inputs to the solver. The engine is shared with the separate acceptance project.
+- [TeamSchedulePlanningService](src/main/java/com/pufi/scheduler/planning/TeamSchedulePlanningService.java) creates a read-only snapshot and constrains two-day rest using the same duration check as manual scheduling. A timed shift needs start and end times and the applicable work or standby accounting. The planning zone defaults to `Europe/Budapest` and can be overridden with `scheduler.planning.zone`.
+- One pending team preview is retained per HTTP session. The client sends its token only. On acceptance, the service locks the profile, then shift types and employees in ID order, compares the planning inputs with the preview, and inserts the new assignments in one transaction. Closing the preview performs no database write. A subsequent preview replaces the session's pending selection.
+- An infeasible result reports that the inputs and mandatory rules have no joint solution. Individual conflicting rows and rules are currently unavailable. A time-limited solve can return a feasible plan or end without a solution. Team membership insertions and special-day changes remain outside the assignment lock protocol.
+
 ## Architectural limitations
 
 - Controller methods combine request handling, domain checks and persistence orchestration.

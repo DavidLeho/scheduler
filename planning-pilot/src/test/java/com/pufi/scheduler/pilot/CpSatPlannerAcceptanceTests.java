@@ -160,6 +160,33 @@ class CpSatPlannerAcceptanceTests {
         }
     }
 
+    @Test
+    void calendarSolveKeepsTheManualRestInvariantAcrossYearsWithTheProfileRuleOff() {
+        var off = new RuleProfile.Policy(RuleProfile.Mode.OFF, 0);
+        var profile = new RuleProfile("rest-off", Map.of(), true,
+                new RuleProfile.ElapsedRest(off, 0, Set.of()),
+                new RuleProfile.CalendarRest(off, 0, Set.of(), Set.of()),
+                new RuleProfile.SundayRest(off, 0, false, false));
+        var employee = new Employee("E01", Set.of("ON", "DAY"), true);
+        var standby = new ShiftType("ON", ShiftType.Kind.STANDBY, LocalTime.of(8, 0), LocalTime.of(8, 0),
+                1, 0, 1440, ShiftType.Location.NONE, Set.of());
+        var day = new ShiftType("DAY", ShiftType.Kind.WORK, LocalTime.of(8, 0), LocalTime.of(16, 0),
+                0, 480, 0, ShiftType.Location.OFFICE, Set.of());
+        var manualRest = new RuleProfile.CalendarRest(new RuleProfile.Policy(RuleProfile.Mode.REQUIRED, 0),
+                2, Set.of("ON"), Set.of(ShiftType.Kind.WORK, ShiftType.Kind.STANDBY));
+        var problem = new PlanningProblem(YearMonth.of(2028, 1), ZoneId.of("Europe/Budapest"), profile,
+                List.of(employee), List.of(standby, day), Set.of(), Set.of(
+                    new Placement("E01", LocalDate.of(2027, 12, 31), "ON")));
+
+        var secondDay = new Placement("E01", LocalDate.of(2028, 1, 2), "DAY");
+        assertInfeasible(planner.solveForCalendar(withFixed(problem, secondDay), SOLVE_LIMIT, manualRest));
+
+        var thirdDay = new Placement("E01", LocalDate.of(2028, 1, 3), "DAY");
+        var result = planner.solveForCalendar(withFixed(problem, thirdDay), SOLVE_LIMIT, manualRest);
+        assertFeasible(result);
+        assertEquals(List.of(thirdDay), result.placements());
+    }
+
     private PlanningProblem load(String profileName) throws IOException {
         PilotData data = read("noc-month.json", PilotData.class);
         return new PlanningProblem(data.month(), data.zone(), read(profileName, RuleProfile.class), data.employees(),

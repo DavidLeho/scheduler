@@ -15,11 +15,23 @@ public final class CpSatPlanner {
     );
 
     public Result solve(PlanningProblem problem, Duration timeLimit) {
+        return solve(problem, timeLimit, null, false);
+    }
+
+    public Result solveForCalendar(PlanningProblem problem, Duration timeLimit, RuleProfile.CalendarRest manualRest) {
+        return solve(problem, timeLimit, manualRest, true);
+    }
+
+    private Result solve(PlanningProblem problem, Duration timeLimit, RuleProfile.CalendarRest manualRest,
+                         boolean minimizeAdditions) {
         if (timeLimit.isZero() || timeLimit.isNegative()) throw new IllegalArgumentException("Positive time limit required");
         Loader.loadNativeLibraries();
         PlanningModel schedule = new PlanningModel(problem);
         rules.forEach(rule -> rule.addTo(schedule));
-        schedule.setObjective();
+        if (manualRest != null) {
+            new CalendarRestRule().addTo(schedule, manualRest);
+        }
+        schedule.setObjective(minimizeAdditions);
 
         CpSolver solver = new CpSolver();
         solver.getParameters().setMaxTimeInSeconds(timeLimit.toNanos() / 1_000_000_000.0);
@@ -35,7 +47,7 @@ public final class CpSatPlanner {
                         .thenComparing(PlanningProblem.Placement::employeeId)
                         .thenComparing(PlanningProblem.Placement::shiftCode))
                 .toList();
-        return new Result(status, placements, solver.objectiveValue());
+        return new Result(status, placements, minimizeAdditions ? null : solver.objectiveValue());
     }
 
     public record Result(CpSolverStatus status, List<PlanningProblem.Placement> placements, Double penalty) {}

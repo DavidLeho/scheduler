@@ -1,6 +1,6 @@
 # Configurable planning pilot
 
-This Java 21 Maven subproject runs a CP-SAT prototype against synthetic inputs. It implements the first group of rules from the scheduling requirements. The prototype has no Spring component, database connection or calendar endpoint. Scheduler can still be built and started without loading OR-Tools.
+This Java 21 Maven subproject runs CP-SAT acceptance tests against synthetic inputs. It compiles the same [planner sources](../src/main/java/com/pufi/scheduler/pilot) used by the Scheduler calendar. The acceptance project runs independently of Spring and the database. The application loads the OR-Tools native library when it first solves a team preview.
 
 ## Run the acceptance tests
 
@@ -18,7 +18,7 @@ On macOS or Linux, use `./mvnw -f planning-pilot/pom.xml test`. The first run do
 - [Strict profile](src/test/resources/noc-strict.json) requires two free Sundays and two calendar rest days after its listed long work and standby types. It uses holiday staffing on an overlapping weekend.
 - [Preference profile](src/test/resources/noc-preferred-rest.json) requires one free Sunday, prefers two calendar rest days after the specified standby type and uses weekend staffing on an overlapping holiday.
 
-These are synthetic acceptance profiles. Their values do not prescribe any team's production policy. Change the profile JSON in a fixture or supply a different `RuleProfile` when constructing a `PlanningProblem`. A planning input contains one team's roster and one selected profile. Persistence and profile assignment are later integration work.
+These are synthetic acceptance profiles. Their values do not prescribe any team's production policy. Change the profile JSON in a fixture or supply a different `RuleProfile` when constructing a `PlanningProblem`. A planning input contains one team's roster and one selected profile. In the application, configure the corresponding team profile and employee eligibility from the management page.
 
 Shift types distinguish local start/end and overnight offset, credited work minutes, standby minutes, location, and the staffing periods to which the type contributes. For example, `x` contributes to both staffing periods. The `xk` sample spans a nominal 24 hours, credits zero work minutes and counts 1,440 standby minutes. Times are resolved in the problem's time zone for interval comparisons.
 
@@ -41,4 +41,4 @@ Each solver rule has its own class and receives the common model. To extend the 
 
 The acceptance tests generate with both profiles and check staffing, occupancy, fixed inputs, cross-month context, eligibility, the difference between required and preferred rules, and infeasible cases. Callers must feed the fixed placements on both sides of the month that affect their configured rest rules.
 
-Monthly hour bounds, weekly and rolling rest and hour limits, standby demand and caps, long-term balancing, office ratios, profile storage and the editor remain outside this milestone. The prototype does not establish compliance with the complete requirements.
+Monthly hour bounds, weekly and rolling rest and hour limits, standby demand and caps, long-term balancing, and office ratios remain outside this milestone. The prototype does not establish compliance with the complete requirements.

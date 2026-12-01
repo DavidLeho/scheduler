@@ -262,7 +262,7 @@ Each picker starts with `Üres` (clear). Normal choices follow in this order: go
 
 ### BR-026 — Automatic schedule preview and acceptance
 
-Automatic planning uses the displayed calendar month. In date order, it proposes at most one normal shift on each day without an existing normal work assignment. The first eligible employee by ID and shift by code are preferred. A candidate needs an empty normal cell and must satisfy the current two-day rest rule against existing and previously suggested work. The context includes the two adjacent dates on each side of the month. Existing assignments, standby, vacation and unavailable markers remain in place.
+The initial demonstration uses the displayed calendar month. In date order, it proposes at most one normal shift on each day without an existing normal work assignment. The first eligible employee by ID and shift by code are preferred. A candidate needs an empty normal cell and must satisfy the current two-day rest rule against existing and previously suggested work. The context includes the two adjacent dates on each side of the month. Existing assignments, standby, vacation and unavailable markers remain in place.
 
 Preview and discard leave stored assignments unchanged. On acceptance, the server rebuilds the proposal against current data and inserts all rows in a single transaction only if it still matches. An outdated proposal requires a new preview. The first generator does not enforce staffing coverage, skills coverage or workload balancing.
 
@@ -281,6 +281,20 @@ The calendar's monthly clear action names the displayed month and asks for confi
 **Source.** [Calendar confirmation](src/main/resources/static/calendar.js) and [monthly deletion](src/main/java/com/pufi/scheduler/CalendarController.java)
 
 **Automated coverage.** [Assignment integration tests](src/test/java/com/pufi/scheduler/AssignmentIntegrationTests.java) check the calendar boundaries, both layers, markers and retained records. [Monthly clear E2E](e2e/tests/month-clear.spec.ts) verifies the confirmation, cancellation and accepted deletion.
+
+### BR-028 — Team profile scheduling
+
+A team profile applies to the month displayed when opening automatic planning. New rows can use only the selected team's eligible work and standby types, with standby additionally requiring employee permission. Existing assignments are fixed, including dates on both sides of the month needed for rest validation. A saved `SZ` or `-` blocks new placement on its date in this planner. The planner also enforces [BR-014](#br-014--two-rest-days-after-a-24-hour-shift) and maintains independent normal and standby layers.
+
+Configured day and night staffing minimums are required and count distinct eligible employees with applicable shifts. Weekday, weekend and holiday values are separate. A profile controls holiday precedence on a weekend, and an explicitly marked working day uses weekday treatment if it is not also a holiday. Elapsed rest is optional and applies between uses of normal work shifts. After-shift calendar rest and free Sunday rules can be disabled, required, or weighted preferences. A preference contributes a penalty. Among equally scored schedules, the planner minimizes additional assignments.
+
+A preview lists additions and counts unchanged assignments. Discard performs no write. Accept saves only additions if the stored input still matches the preview, in one transaction. Infeasible or invalid setups cannot be accepted. If a team is too small to meet its required coverage, the calendar reports that no solution exists and preserves the existing roster.
+
+**Example.** A team that needs one day employee can meet that minimum on a date with a manually assigned qualifying shift. That assignment stays in place. The planner can propose shifts on other dates using only the selected team's eligible members.
+
+**Source.** [TeamPlanningInput](src/main/java/com/pufi/scheduler/planning/TeamPlanningInput.java), [TeamSchedulePlanningService](src/main/java/com/pufi/scheduler/planning/TeamSchedulePlanningService.java), and [CP-SAT planner](src/main/java/com/pufi/scheduler/pilot/CpSatPlanner.java)
+
+**Automated coverage.** [Planning E2E](e2e/tests/schedule-planning.spec.ts) exercises team and profile selection, preservation, discard, stale acceptance, successful acceptance, and infeasible staffing. [Solver acceptance tests](planning-pilot/src/test/java/com/pufi/scheduler/pilot/CpSatPlannerAcceptanceTests.java) exercise rule policies and boundary conditions on synthetic rosters.
 
 ## Unresolved product questions
 

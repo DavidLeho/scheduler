@@ -1,0 +1,75 @@
+package com.pufi.scheduler.planning;
+
+import com.pufi.scheduler.ShiftPlanningDetails;
+import com.pufi.scheduler.pilot.RuleProfile;
+import com.pufi.scheduler.pilot.RuleProfile.CalendarRest;
+import com.pufi.scheduler.pilot.RuleProfile.DayType;
+import com.pufi.scheduler.pilot.RuleProfile.Mode;
+import com.pufi.scheduler.pilot.RuleProfile.Policy;
+import com.pufi.scheduler.pilot.ShiftType;
+import com.pufi.scheduler.pilot.ShiftType.Kind;
+import com.pufi.scheduler.pilot.ShiftType.Location;
+import com.pufi.scheduler.pilot.ShiftType.Period;
+import java.util.EnumSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+final class TeamPlanningInput {
+    private TeamPlanningInput() {}
+
+    static RuleProfile rules(TeamRuleProfile profile) {
+        PlanningRules settings = profile.getRules();
+        Policy calendar = policy(settings.calendarRestMode(), settings.calendarRestWeight());
+        Set<String> triggers = calendar.mode() == Mode.OFF ? Set.of() : profile.getRestTriggerShiftIds().stream()
+                .map(String::valueOf).collect(Collectors.toUnmodifiableSet());
+        return new RuleProfile(profile.getId().toString(), Map.of(
+                DayType.WEEKDAY, minimums(settings.weekdayDay(), settings.weekdayNight()),
+                DayType.WEEKEND, minimums(settings.weekendDay(), settings.weekendNight()),
+                DayType.HOLIDAY, minimums(settings.holidayDay(), settings.holidayNight())),
+                settings.holidayOverridesWeekend(),
+                new RuleProfile.ElapsedRest(new Policy(settings.elapsedRestMinutes() == null ? Mode.OFF : Mode.REQUIRED, 0),
+                        value(settings.elapsedRestMinutes()), Set.of(Kind.WORK)),
+                new CalendarRest(calendar, value(settings.calendarRestDays()), triggers,
+                        settings.calendarRestBlocksStandby() ? Set.of(Kind.WORK, Kind.STANDBY) : Set.of(Kind.WORK)),
+                new RuleProfile.SundayRest(policy(settings.sundayRestMode(), settings.sundayRestWeight()),
+                        value(settings.sundayRestMinimum()), settings.standbyPreventsSundayRest(),
+                        settings.vacationCountsAsSundayRest()));
+    }
+
+    static ShiftType shift(com.pufi.scheduler.ShiftType source) {
+        String id = source.getId().toString();
+        if (ScheduleEntry.isRestCode(source.getCode())) {
+            Kind kind = "-".equals(source.getCode().trim()) ? Kind.UNAVAILABLE : Kind.VACATION;
+            return new ShiftType(id, kind, null, null, 0, 0, 0, Location.NONE, Set.of());
+        }
+        ShiftPlanningDetails details = source.getPlanningDetails();
+        if (details == null || details.startTime() == null || details.endTime() == null) {
+            throw new IllegalArgumentException("A műszak időpontja hiányzik: " + source.getCode());
+        }
+        Set<Period> coverage = EnumSet.noneOf(Period.class);
+        if (Boolean.TRUE.equals(details.countsTowardDayStaffing())) coverage.add(Period.DAY);
+        if (Boolean.TRUE.equals(details.countsTowardNightStaffing())) coverage.add(Period.NIGHT);
+        boolean standby = source.isStandby();
+        Double hours = standby ? details.standbyHours() : details.creditedWorkHours();
+        if (hours == null || !Double.isFinite(hours) || hours < 0 || hours > Integer.MAX_VALUE / 60.0) {
+            throw new IllegalArgumentException("A tervezési óraszám hiányzik vagy érvénytelen: " + source.getCode());
+        }
+        int minutes = (int) Math.round(hours * 60);
+        return new ShiftType(id, standby ? Kind.STANDBY : Kind.WORK, details.startTime(), details.endTime(),
+                Boolean.TRUE.equals(details.endsNextDay()) ? 1 : 0, standby ? 0 : minutes, standby ? minutes : 0,
+                standby ? Location.NONE : source.isHomeOffice() ? Location.HOME : Location.OFFICE, coverage);
+    }
+
+    private static Map<Period, Integer> minimums(Integer day, Integer night) {
+        return Map.of(Period.DAY, value(day), Period.NIGHT, value(night));
+    }
+
+    private static int value(Integer amount) {
+        return amount == null ? 0 : amount;
+    }
+
+    private static Policy policy(PlanningRules.Mode mode, Integer weight) {
+        return new Policy(Mode.valueOf(mode.name()), mode == PlanningRules.Mode.PREFERRED ? weight : 0);
+    }
+}
