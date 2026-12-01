@@ -8,8 +8,8 @@ export class ManagementPage {
   }
 
   employee(name: string): Locator {
-    return this.page.locator('details.employee-details-card').filter({
-      has: this.page.locator('summary').getByText(name, { exact: true }),
+    return this.page.locator('button[data-employee-id]').filter({
+      has: this.page.getByText(name, { exact: true }),
     });
   }
 
@@ -26,6 +26,7 @@ export class ManagementPage {
   }
 
   async createEmployee(name: string, vacationHours: number): Promise<void> {
+    await this.page.getByRole('button', { name: 'Új dolgozó', exact: true }).click();
     const form = this.page.locator('form[action="/employees"]');
     await form.getByRole('textbox', { name: 'Név:' }).fill(name);
     await form.getByRole('spinbutton', { name: 'Szabadság órában:' }).fill(String(vacationHours));
@@ -38,6 +39,8 @@ export class ManagementPage {
       if (!id) throw new Error('Shift has no record ID');
       return id;
     }
-    return card.locator(`form[action="${editPath}"] input[name="id"]`).inputValue();
+    const id = await card.getAttribute('data-employee-id');
+    if (!id) throw new Error('Employee has no record ID');
+    return id;
   }
 }

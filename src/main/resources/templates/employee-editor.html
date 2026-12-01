@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="hu" xmlns:th="http://www.thymeleaf.org">
+<body>
+<section class="manage-workspace-editor" th:fragment="editor(employee, skills, year, month)"
+         th:id="${employee == null ? 'employee-editor-new' : 'employee-editor-' + employee.id}" hidden>
+  <h3 tabindex="-1" th:text="${employee == null ? 'Új dolgozó' : employee.name}"></h3>
+  <form method="post" th:action="${employee == null ? '/employees' : '/employees/update'}">
+    <input th:if="${employee != null}" type="hidden" name="id" th:value="${employee.id}">
+    <input type="hidden" name="year" th:value="${year}">
+    <input type="hidden" name="month" th:value="${month}">
+    <fieldset class="manage-editor-group">
+      <legend>Alapadatok</legend>
+      <label>Név: <input type="text" name="name" th:value="${employee?.name}" required></label>
+      <label>Szabadság órában:
+        <input type="number" name="vacationHours" min="0" th:value="${employee == null ? 0 : employee.vacationHours}" required>
+      </label>
+    </fieldset>
+    <fieldset class="manage-editor-group">
+      <legend>Készségek</legend>
+      <div class="skill-checkboxes manage-editor-wide">
+        <label th:each="skill : ${skills}">
+          <input type="checkbox" name="selectedSkills" th:value="${skill}"
+                 th:checked="${employee != null and employee.skills.contains(skill)}">
+          <span th:text="${skill}"></span>
+        </label>
+      </div>
+    </fieldset>
+    <div class="manage-editor-actions">
+      <button type="button" class="month-button" data-editor-cancel>Mégse</button>
+      <button type="submit" class="month-button" th:text="${employee == null ? 'Dolgozó hozzáadása' : 'Mentés'}"></button>
+    </div>
+  </form>
+  <form th:if="${employee != null}" action="/employees/delete" method="post" class="manage-editor-delete"
+        onsubmit="return confirm('Biztosan törlöd ezt a dolgozót? A hozzá tartozó beosztások is törlődnek.');">
+    <input type="hidden" name="id" th:value="${employee.id}">
+    <input type="hidden" name="year" th:value="${year}">
+    <input type="hidden" name="month" th:value="${month}">
+    <button class="month-button danger-button" type="submit">Dolgozó törlése</button>
+  </form>
+</section>
+</body>
+</html>

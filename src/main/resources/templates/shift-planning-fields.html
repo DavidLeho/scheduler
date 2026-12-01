@@ -2,7 +2,7 @@
 <html lang="hu" xmlns:th="http://www.thymeleaf.org">
 <body>
 <th:block th:fragment="fields(details, hours)">
-  <fieldset class="shift-editor-group">
+  <fieldset class="manage-editor-group">
     <legend>Időpont</legend>
   <input type="hidden" name="planningFieldsSubmitted" value="true">
   <label>
@@ -22,7 +22,7 @@
     </select>
   </label>
   </fieldset>
-  <fieldset class="shift-editor-group">
+  <fieldset class="manage-editor-group">
     <legend>Elszámolás</legend>
   <label>
     Elszámolt munkaóra
@@ -32,13 +32,13 @@
     Készenléti óra
     <input type="number" name="standbyHours" min="0" step="any" th:value="${details?.standbyHours}">
   </label>
-  <label class="shift-editor-wide">
+  <label class="manage-editor-wide">
     Naptárban használt óraszám
     <input type="number" name="hours" min="0" step="0.5" th:value="${hours}" required>
     <small>A jelenlegi naptári összesítők ezt az óraszámot használják.</small>
   </label>
   </fieldset>
-  <fieldset class="shift-editor-group">
+  <fieldset class="manage-editor-group">
     <legend>Létszámba számítás</legend>
   <label>
     Nappali létszámba számít

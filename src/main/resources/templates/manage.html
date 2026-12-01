@@ -54,17 +54,17 @@
 <main class="manage-grid">
 
   <section class="manage-card manage-shifts-card" th:if="${section == 'shifts'}">
-    <div class="shift-workspace-heading">
+    <div class="manage-workspace-heading">
       <h2>Műszaktípusok</h2>
-      <button type="button" class="month-button" data-shift-target="shift-editor-new"
+      <button type="button" class="month-button" data-editor-target="shift-editor-new" data-editor-new
               aria-controls="shift-editor-new" aria-pressed="false">Új műszaktípus</button>
     </div>
 
-    <div class="shift-workspace">
-      <ul class="shift-workspace-list" aria-label="Műszaktípusok">
+    <div class="manage-workspace">
+      <ul class="manage-workspace-list" aria-label="Műszaktípusok">
         <li th:each="shift : ${manageableShiftTypes}" th:with="details=${shift.planningDetails}">
-          <button type="button" class="shift-list-item" aria-pressed="false"
-                  th:attr="data-shift-target=|shift-editor-${shift.id}|,aria-controls=|shift-editor-${shift.id}|,data-shift-id=${shift.id}">
+          <button type="button" class="manage-list-item" aria-pressed="false"
+                  th:attr="data-editor-target=|shift-editor-${shift.id}|,aria-controls=|shift-editor-${shift.id}|,data-shift-id=${shift.id}">
             <strong th:text="${shift.code}">N</strong>
             <span th:if="${!shift.description.isEmpty()}" th:text="${shift.description}"></span>
             <small th:text="${details?.startTime == null ? 'Időpont: nincs megadva' : details.startTime + '–' + details.endTime + (details.endsNextDay == true ? ' (+1 nap)' : '')}"></small>
@@ -74,8 +74,8 @@
           </button>
         </li>
       </ul>
-      <div class="shift-workspace-editors">
-        <p id="shift-workspace-empty">Válassz műszaktípust a szerkesztéshez.</p>
+      <div class="manage-workspace-editors">
+        <p id="manage-workspace-empty">Válassz műszaktípust a szerkesztéshez.</p>
         <th:block th:replace="~{shift-editor :: editor(null, ${year}, ${month})}"></th:block>
         <th:block th:each="shift : ${manageableShiftTypes}">
           <th:block th:replace="~{shift-editor :: editor(${shift}, ${year}, ${month})}"></th:block>
@@ -86,192 +86,74 @@
 
   <section class="manage-card manage-skills-card" th:if="${section == 'skills'}">
     <h2>Készségek</h2>
-
     <form class="skill-form" action="/skills" method="post">
       <input type="hidden" name="year" th:value="${year}">
       <input type="hidden" name="month" th:value="${month}">
-
-      <label>
-        Új skill:
-        <input type="text" name="skillName" required>
-      </label>
-
-      <label>
-        Leírás:
-        <input type="text" name="skillDescription" placeholder="pl. entry fragger">
-      </label>
-
-      <button type="submit">Skill hozzáadása</button>
-    </form>
-
-    <div class="compact-chip-list skill-chip-list">
-      <div class="compact-chip" th:each="skill : ${skills}">
-        <span th:text="${skill}">A</span>
-
-        <form action="/skills/delete"
-              method="post"
-              onsubmit="return confirm('Biztosan törlöd ezt a skillt? A dolgozókból és a meglévő beosztásokból is eltűnik.');">
-          <input type="hidden" name="skillName" th:value="${skill}">
-          <input type="hidden" name="year" th:value="${year}">
-          <input type="hidden" name="month" th:value="${month}">
-
-          <button class="small-delete-button" type="submit">×</button>
-        </form>
+      <fieldset class="manage-editor-group">
+        <legend>Új készség</legend>
+        <label>Név <input type="text" name="skillName" required></label>
+        <label>Leírás <input type="text" name="skillDescription"></label>
+      </fieldset>
+      <div class="manage-editor-actions">
+        <button type="reset" class="month-button">Mégse</button>
+        <button type="submit" class="month-button">Mentés</button>
       </div>
-    </div>
-
-    <div class="details-section skill-description-section">
-      <h3>Skill leírások</h3>
-
-      <div class="skill-description-list">
-        <form class="skill-description-row"
-              th:each="skill : ${skillObjects}"
-              action="/skills/description"
-              method="post">
-
+    </form>
+    <ul class="manage-skill-rows">
+      <li th:each="skill : ${skillObjects}">
+        <form action="/skills/description" method="post">
           <input type="hidden" name="id" th:value="${skill.id}">
           <input type="hidden" name="year" th:value="${year}">
           <input type="hidden" name="month" th:value="${month}">
-
-          <div class="skill-description-name" th:text="${skill.name}">A</div>
-
-          <input type="text"
-                 name="skillDescription"
-                 th:value="${skill.description}"
-                 placeholder="Nincs leírás">
-
-          <button type="submit">Mentés</button>
-        </form>
-      </div>
-    </div>
-  </section>
-
-  <section class="manage-card manage-new-employee-card" th:if="${section == 'employees'}">
-    <h2>Új dolgozó</h2>
-
-    <form class="employee-form" action="/employees" method="post">
-      <input type="hidden" name="year" th:value="${year}">
-      <input type="hidden" name="month" th:value="${month}">
-
-      <label>
-        Név:
-        <input type="text" name="name" required>
-      </label>
-
-      <label>
-        Szabadság órában:
-        <input type="number" name="vacationHours" min="0" value="0" required>
-      </label>
-
-      <div>
-        <strong>Skillek:</strong>
-
-        <div class="skill-checkboxes">
-          <label th:each="skill : ${skills}">
-            <input type="checkbox" name="selectedSkills" th:value="${skill}">
-            <span th:text="${skill}">A</span>
+          <label><span th:text="${skill.name}"></span>
+            <input type="text" name="skillDescription" th:value="${skill.description}" placeholder="Nincs leírás">
           </label>
-        </div>
-      </div>
-
-      <button type="submit">Dolgozó hozzáadása</button>
-    </form>
+          <div class="manage-editor-actions">
+            <button type="reset" class="month-button">Mégse</button>
+            <button type="submit" class="month-button">Mentés</button>
+          </div>
+        </form>
+        <form action="/skills/delete" method="post"
+              onsubmit="return confirm('Biztosan törlöd ezt a készséget? A dolgozók adatlapjáról is eltűnik.');">
+          <input type="hidden" name="skillName" th:value="${skill.name}">
+          <input type="hidden" name="year" th:value="${year}">
+          <input type="hidden" name="month" th:value="${month}">
+          <button type="submit" class="month-button danger-button">Törlés</button>
+        </form>
+      </li>
+    </ul>
   </section>
 
   <section class="manage-card manage-employees-card" th:if="${section == 'employees'}">
-    <h2>Dolgozók</h2>
-
-    <div class="manage-employee-list">
-      <details class="employee-details-card" th:each="employee : ${employees}">
-        <summary class="employee-summary-row">
-                    <span class="employee-summary-name" th:text="${employee.name}">
-                        Béla
-                    </span>
-
-          <span class="employee-summary-vacation">
-                        <strong th:text="${employee.vacationHours}">160</strong>
-                        <span>óra</span>
-                    </span>
-
-          <span class="employee-summary-skills" th:text="${employee.skillsDisplayText}">
-                        A/B
-                    </span>
-
-          <span class="employee-summary-edit-icon" title="Szerkesztés">
-                        🔧
-                    </span>
-        </summary>
-
-        <div class="employee-edit-panel">
-          <form class="employee-edit-form"
-                th:id="${'employee-edit-form-' + employee.id}"
-                action="/employees/update"
-                method="post">
-
-            <input type="hidden" name="id" th:value="${employee.id}">
-            <input type="hidden" name="year" th:value="${year}">
-            <input type="hidden" name="month" th:value="${month}">
-
-            <div class="employee-edit-grid">
-              <label>
-                Név:
-                <input type="text" name="name" th:value="${employee.name}" required>
-              </label>
-
-              <label>
-                Szabadság órában:
-                <input type="number"
-                       name="vacationHours"
-                       min="0"
-                       th:value="${employee.vacationHours}"
-                       required>
-              </label>
-            </div>
-
-            <div>
-              <strong>Skillek:</strong>
-
-              <div class="skill-checkboxes">
-                <label th:each="skill : ${skills}">
-                  <input type="checkbox"
-                         name="selectedSkills"
-                         th:value="${skill}"
-                         th:checked="${employee.skills.contains(skill)}">
-                  <span th:text="${skill}">A</span>
-                </label>
-              </div>
-            </div>
-          </form>
-
-          <div class="employee-action-row">
-            <form class="employee-delete-form"
-                  action="/employees/delete"
-                  method="post"
-                  onsubmit="return confirm('Biztosan törlöd ezt a dolgozót? A hozzá tartozó beosztások is törlődnek.');">
-
-              <input type="hidden" name="id" th:value="${employee.id}">
-              <input type="hidden" name="year" th:value="${year}">
-              <input type="hidden" name="month" th:value="${month}">
-
-              <button class="danger-button" type="submit">
-                Dolgozó törlése
-              </button>
-            </form>
-
-            <button class="primary-action-button"
-                    type="submit"
-                    th:attr="form=${'employee-edit-form-' + employee.id}">
-              Módosítás mentése
-            </button>
-          </div>
-        </div>
-      </details>
+    <div class="manage-workspace-heading">
+      <h2>Dolgozók</h2>
+      <button type="button" class="month-button" data-editor-target="employee-editor-new" data-editor-new
+              aria-controls="employee-editor-new" aria-pressed="false">Új dolgozó</button>
+    </div>
+    <div class="manage-workspace">
+      <ul class="manage-workspace-list" aria-label="Dolgozók">
+        <li th:each="employee : ${employees}">
+          <button type="button" class="manage-list-item" aria-pressed="false"
+                  th:attr="data-editor-target=|employee-editor-${employee.id}|,aria-controls=|employee-editor-${employee.id}|,data-employee-id=${employee.id}">
+            <strong th:text="${employee.name}"></strong>
+            <small th:text="${employee.vacationHours + ' óra szabadság'}"></small>
+            <small th:if="${!employee.skills.isEmpty()}" th:text="${employee.skillsDisplayText}"></small>
+          </button>
+        </li>
+      </ul>
+      <div class="manage-workspace-editors">
+        <p id="manage-workspace-empty">Válassz dolgozót a szerkesztéshez.</p>
+        <th:block th:replace="~{employee-editor :: editor(null, ${skills}, ${year}, ${month})}"></th:block>
+        <th:block th:each="employee : ${employees}">
+          <th:block th:replace="~{employee-editor :: editor(${employee}, ${skills}, ${year}, ${month})}"></th:block>
+        </th:block>
+      </div>
     </div>
   </section>
 
 </main>
 
 <script src="/theme.js"></script>
-<script th:if="${section == 'shifts'}" src="/shift-editor.js"></script>
+<script th:if="${section != 'skills'}" src="/manage-editor.js"></script>
 </body>
 </html>

@@ -49,11 +49,30 @@
 }
 
 .manage-shifts-card,
-.manage-skills-card {
+.manage-skills-card,
+.manage-employees-card {
     grid-column: 1 / -1;
 }
 
-.shift-workspace-heading {
+.manage-skill-rows {
+    display: grid;
+    gap: 12px;
+    margin: 20px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.manage-skill-rows > li {
+    padding: 12px;
+    border: 1px solid var(--panel-border-color);
+    border-radius: 6px;
+}
+
+.manage-skill-rows > li > form:last-child {
+    align-items: flex-start;
+}
+
+.manage-workspace-heading {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -62,18 +81,18 @@
     margin-bottom: 16px;
 }
 
-.manage-shifts-card .shift-workspace-heading h2 {
+.manage-shifts-card .manage-workspace-heading h2 {
     margin: 0;
 }
 
-.shift-workspace {
+.manage-workspace {
     display: grid;
     grid-template-columns: minmax(180px, 1fr) minmax(0, 2fr);
     align-items: start;
     gap: 20px;
 }
 
-.shift-workspace-list {
+.manage-workspace-list {
     display: grid;
     gap: 8px;
     max-height: 30rem;
@@ -83,7 +102,7 @@
     list-style: none;
 }
 
-.manage-shifts-card button.shift-list-item {
+.manage-card button.manage-list-item {
     display: grid;
     width: 100%;
     gap: 4px;
@@ -92,22 +111,22 @@
     overflow-wrap: anywhere;
 }
 
-.shift-list-item small,
-.shift-editor-group small {
+.manage-list-item small,
+.manage-editor-group small {
     font-weight: normal;
 }
 
-.manage-shifts-card button.shift-list-item[aria-pressed="true"] {
+.manage-card button.manage-list-item[aria-pressed="true"] {
     border-color: #8db4e9;
     box-shadow: inset 3px 0 #8db4e9;
 }
 
-.shift-workspace-editors,
-.shift-editor-group {
+.manage-workspace-editors,
+.manage-editor-group {
     min-width: 0;
 }
 
-.shift-editor-group {
+.manage-editor-group {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px 16px;
@@ -117,13 +136,13 @@
     border-radius: 6px;
 }
 
-.shift-editor-group legend {
+.manage-editor-group legend {
     padding: 0 5px;
     font-weight: bold;
 }
 
-.shift-editor-group select,
-.shift-editor-group input[type="time"] {
+.manage-editor-group select,
+.manage-editor-group input[type="time"] {
     width: 100%;
     min-width: 0;
     padding: 6px 8px;
@@ -134,27 +153,27 @@
     color-scheme: dark;
 }
 
-.shift-editor-wide {
+.manage-editor-wide {
     grid-column: 1 / -1;
 }
 
-.shift-editor-actions {
+.manage-editor-actions {
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: 8px;
 }
 
-.manage-shifts-card .shift-editor-actions button[type="submit"] {
+.manage-card .manage-editor-actions button[type="submit"] {
     background: #245382;
     border-color: #638ab5;
 }
 
-.manage-shifts-card .shift-editor-actions button[type="submit"]:hover {
+.manage-card .manage-editor-actions button[type="submit"]:hover {
     background: #316a9e;
 }
 
-.shift-editor-delete {
+.manage-editor-delete {
     align-items: flex-start;
     margin-top: 16px;
 }
@@ -632,7 +651,7 @@
 .manage-page:not(.theme-colorful) :is(
     .manage-employee-list,
     .manage-new-employee-card,
-    .shift-workspace-list,
+    .manage-workspace-list,
     .skill-description-list,
     .compact-chip-list
 ) {
@@ -882,12 +901,12 @@ body.theme-colorful .compact-chip button.small-delete-button:hover {
 }
 
 @media (width <= 640px) {
-    .shift-workspace,
-    .shift-editor-group {
+    .manage-workspace,
+    .manage-editor-group {
         grid-template-columns: minmax(0, 1fr);
     }
 
-    .shift-workspace-list {
+    .manage-workspace-list {
         max-height: 14rem;
     }
 

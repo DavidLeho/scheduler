@@ -1,5 +1,27 @@
 import { expect, test } from '../fixtures/test.js';
 
+test('edits a skill in its list row and can cancel the edit', async ({ management, page, request }) => {
+  const name = `E2E-${Date.now()}`;
+  await management.open('skills');
+  const form = page.locator('form[action="/skills"]');
+  try {
+    await form.getByLabel('Név').fill(name);
+    await form.getByLabel('Leírás').fill('Első leírás');
+    await form.getByRole('button', { name: 'Mentés' }).click();
+    const row = page.getByRole('listitem').filter({ hasText: name });
+    const description = row.getByRole('textbox');
+    await expect(description).toHaveValue('Első leírás');
+    await description.fill('Eldobandó változtatás');
+    await row.getByRole('button', { name: 'Mégse' }).click();
+    await expect(description).toHaveValue('Első leírás');
+    await description.fill('Frissített leírás');
+    await row.getByRole('button', { name: 'Mentés' }).click();
+    await expect(description).toHaveValue('Frissített leírás');
+  } finally {
+    await request.post('/skills/delete', { form: { year: '2026', month: '11', skillName: name } });
+  }
+});
+
 test('BR-002 creates an employee with a vacation allocation', async ({ management, testData }) => {
   const name = testData.employeeName();
 
@@ -8,7 +30,7 @@ test('BR-002 creates an employee with a vacation allocation', async ({ managemen
 
   const employee = management.employee(name);
   await expect(employee).toBeVisible();
-  await expect(employee.locator('summary')).toContainText('32');
+  await expect(employee).toContainText('32');
 });
 
 test('saves scheduling fields independently of calendar hours', async ({ management, testData }) => {
