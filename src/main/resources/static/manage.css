@@ -259,6 +259,19 @@
     min-height: 0;
 }
 
+.shift-planning-fields fieldset {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+    margin: 8px 0 0;
+    padding: 8px;
+    border: 1px solid var(--panel-border-color);
+}
+
+.shift-planning-fields summary {
+    cursor: pointer;
+}
+
 .shift-type-form,
 .skill-form {
     flex-shrink: 0;

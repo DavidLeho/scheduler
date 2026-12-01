@@ -66,6 +66,42 @@ class AssignmentIntegrationTests {
     }
 
     @Test
+    void storesPlanningDetailsSeparatelyAndPreservesThemOnLegacyUpdates() throws Exception {
+        String code = "PLANNING";
+        mvc.perform(post("/shift-types")
+                        .param("code", code).param("hours", "24").param("standby", "on")
+                        .param("startTime", "08:00").param("endTime", "08:00").param("endsNextDay", "true")
+                        .param("creditedWorkHours", "0").param("standbyHours", "24")
+                        .param("countsTowardDayStaffing", "false").param("countsTowardNightStaffing", "true")
+                        .param("year", "2026").param("month", "11"))
+                .andExpect(flash().attributeExists("successMessage"));
+
+        ShiftType saved = shiftTypes.findByCodeIgnoreCase(code).orElseThrow();
+        ShiftPlanningDetails details = saved.getPlanningDetails();
+        assertEquals(24, saved.getHours());
+        assertEquals(0.0, details.creditedWorkHours());
+        assertEquals(24.0, details.standbyHours());
+        assertEquals(java.time.LocalTime.of(8, 0), details.startTime());
+        assertEquals(java.time.LocalTime.of(8, 0), details.endTime());
+        assertEquals(true, details.endsNextDay());
+        assertEquals(false, details.countsTowardDayStaffing());
+        assertEquals(true, details.countsTowardNightStaffing());
+
+        mvc.perform(post("/shift-types/update").param("id", saved.getId().toString())
+                        .param("code", code).param("hours", "24").param("standby", "on")
+                        .param("year", "2026").param("month", "11"))
+                .andExpect(flash().attributeExists("successMessage"));
+        assertEquals(details, shiftTypes.findById(saved.getId()).orElseThrow().getPlanningDetails());
+
+        mvc.perform(post("/shift-types/update").param("id", saved.getId().toString())
+                        .param("code", code).param("hours", "24").param("standby", "on")
+                        .param("startTime", "08:00").param("endTime", "08:00").param("endsNextDay", "false")
+                        .param("year", "2026").param("month", "11"))
+                .andExpect(flash().attributeExists("errorMessage"));
+        assertEquals(details, shiftTypes.findById(saved.getId()).orElseThrow().getPlanningDetails());
+    }
+
+    @Test
     void updatesNormalAssignmentInPlaceAndKeepsStandbySeparate() throws Exception {
         save(LAST_DAY_OF_MONTH, LAYER_NORMAL, normal, "CREATED");
         save(LAST_DAY_OF_MONTH, LAYER_STANDBY, standby, "CREATED");

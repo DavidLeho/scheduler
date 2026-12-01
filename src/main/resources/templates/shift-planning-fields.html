@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="hu" xmlns:th="http://www.thymeleaf.org">
+<body>
+<details class="shift-planning-fields" th:fragment="fields(details)">
+  <summary>Tervezési adatok</summary>
+  <fieldset>
+  <input type="hidden" name="planningFieldsSubmitted" value="true">
+  <label>
+    Kezdés
+    <input type="time" name="startTime" th:value="${details?.startTime}">
+  </label>
+  <label>
+    Befejezés
+    <input type="time" name="endTime" th:value="${details?.endTime}">
+  </label>
+  <label>
+    A befejezés másnapra esik
+    <select name="endsNextDay">
+      <option value="">Nincs megadva</option>
+      <option value="false" th:selected="${details?.endsNextDay == false}">Nem</option>
+      <option value="true" th:selected="${details?.endsNextDay == true}">Igen</option>
+    </select>
+  </label>
+  <label>
+    Elszámolt munkaóra
+    <input type="number" name="creditedWorkHours" min="0" step="any" th:value="${details?.creditedWorkHours}">
+  </label>
+  <label>
+    Készenléti óra
+    <input type="number" name="standbyHours" min="0" step="any" th:value="${details?.standbyHours}">
+  </label>
+  <label>
+    Nappali létszámba számít
+    <select name="countsTowardDayStaffing">
+      <option value="">Nincs megadva</option>
+      <option value="false" th:selected="${details?.countsTowardDayStaffing == false}">Nem</option>
+      <option value="true" th:selected="${details?.countsTowardDayStaffing == true}">Igen</option>
+    </select>
+  </label>
+  <label>
+    Éjszakai létszámba számít
+    <select name="countsTowardNightStaffing">
+      <option value="">Nincs megadva</option>
+      <option value="false" th:selected="${details?.countsTowardNightStaffing == false}">Nem</option>
+      <option value="true" th:selected="${details?.countsTowardNightStaffing == true}">Igen</option>
+    </select>
+  </label>
+  </fieldset>
+</details>
+</body>
+</html>

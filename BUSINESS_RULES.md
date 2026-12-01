@@ -74,6 +74,10 @@ The controller trims and uppercases codes, rejects blank or case-insensitive dup
 
 **Automated coverage.** No dedicated automated assertion in the current suite.
 
+The management forms also store optional planning details independently of the original calendar hours. A timed configuration requires both start and end and must span more than zero and at most 24 local clock hours. Work and standby accounting fields accept nonnegative finite values. Staffing fields distinguish yes, no and unspecified. Existing shift types retain unspecified planning values until edited. The calendar calculations and current generator continue using their existing inputs.
+
+**Planning example.** A standby type can retain 24 calendar hours and store 0 credited work hours and 24 standby hours. The [mapping draft](SHIFT_TYPE_MAPPING.md) lists the proposed first team's values.
+
 ### BR-008 — System shift types
 
 Startup creates or restores the metadata of `SZ` (8 h vacation) and `-` (0 h unavailable). Both are normal shifts with night, standby and home-office flags cleared. The management list excludes them, and update/delete handlers reject them.

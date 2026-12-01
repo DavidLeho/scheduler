@@ -1,6 +1,7 @@
 package com.pufi.scheduler;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -23,6 +24,9 @@ public class ShiftType {
     private boolean homeOffice;
 
     private String description;
+
+    @Embedded
+    private ShiftPlanningDetails planningDetails;
 
     public ShiftType() {
     }
@@ -97,6 +101,14 @@ public class ShiftType {
 
     public void setDescription(String description) {
         this.description = description;
+    }
+
+    public ShiftPlanningDetails getPlanningDetails() {
+        return planningDetails;
+    }
+
+    public void setPlanningDetails(ShiftPlanningDetails planningDetails) {
+        this.planningDetails = planningDetails;
     }
 
     public String getDayText() {

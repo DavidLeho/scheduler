@@ -1,6 +1,6 @@
 # Testing and QA
 
-The project has fifteen JUnit Jupiter tests across four classes and seventeen Playwright Chromium tests. Java tests cover context startup, assignment writes and monthly clearing, mandatory rest and preview acceptance. Browser tests cover core workflows from the calendar and management pages. See [Business rules](BUSINESS_RULES.md) for rule identifiers and [Architecture](ARCHITECTURE.md) for the HTTP and persistence flow.
+The project has sixteen JUnit Jupiter tests across four classes and eighteen Playwright Chromium tests. Java tests cover context startup, assignment writes and monthly clearing, mandatory rest, shift planning details and preview acceptance. Browser tests cover core workflows from the calendar and management pages. See [Business rules](BUSINESS_RULES.md) for rule identifiers and [Architecture](ARCHITECTURE.md) for the HTTP and persistence flow.
 
 ## Execution
 
@@ -104,7 +104,7 @@ test('BR-012 saves a normal shift', async ({ calendar, testData }) => {
 | Spec | Tests and rules |
 | --- | --- |
 | [calendar.spec.ts](e2e/tests/calendar.spec.ts) | Calendar load and both directions of navigation across December–January (BR-017), plus theme and palette persistence, shared accents and mobile palette selection (BR-023). |
-| [management.spec.ts](e2e/tests/management.spec.ts) | Employee creation via the form with a vacation allocation (BR-002). |
+| [management.spec.ts](e2e/tests/management.spec.ts) | Employee creation with a vacation allocation (BR-002) and editing/reopening the independent shift planning fields (BR-007). |
 | [assignments.spec.ts](e2e/tests/assignments.spec.ts) | Creation, replacement and reload (BR-012), clearing and persistence of deletion (BR-013), independent normal and standby rows (BR-010/BR-011), two-day rest locks and immediate release, both themes, month and year boundaries, and rest markers preserved after a reported conflict (BR-014/BR-015). |
 | [shift-picker.spec.ts](e2e/tests/shift-picker.spec.ts) | Color groups, ascending hours, code tie-breaks and consistent ordering across employees, dates and both assignment rows (BR-025). |
 | [schedule-planning.spec.ts](e2e/tests/schedule-planning.spec.ts) | Preview for the displayed month, discard with identical stored assignments, and accept with newly visible, persisted assignments (BR-026). |

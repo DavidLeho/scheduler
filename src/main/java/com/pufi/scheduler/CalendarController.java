@@ -8,8 +8,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -412,6 +414,8 @@ public class CalendarController {
             @RequestParam(required = false) String description,
             @RequestParam Integer year,
             @RequestParam Integer month,
+            @ModelAttribute ShiftPlanningDetails planningDetails,
+            BindingResult planningBinding,
             RedirectAttributes redirectAttributes
     ) {
         String cleanedCode = code.trim().toUpperCase();
@@ -437,6 +441,10 @@ public class CalendarController {
             cleanedDescription = description.trim();
         }
 
+        if (!validateShiftPlanningDetails(planningDetails, planningBinding, redirectAttributes)) {
+            return redirectToManage(year, month);
+        }
+
         ShiftType shiftType = new ShiftType(
                 cleanedCode,
                 hours,
@@ -446,6 +454,7 @@ public class CalendarController {
                 cleanedDescription
         );
 
+        shiftType.setPlanningDetails(planningDetails.isEmpty() ? null : planningDetails);
         shiftTypeRepository.save(shiftType);
 
         redirectAttributes.addFlashAttribute("successMessage", "Műszak sikeresen hozzáadva: " + cleanedCode);
@@ -465,6 +474,9 @@ public class CalendarController {
             @RequestParam(required = false) String description,
             @RequestParam Integer year,
             @RequestParam Integer month,
+            @RequestParam(required = false) Boolean planningFieldsSubmitted,
+            @ModelAttribute ShiftPlanningDetails planningDetails,
+            BindingResult planningBinding,
             RedirectAttributes redirectAttributes
     ) {
         ShiftType shiftType = shiftTypeRepository.findByIdForScheduling(id).orElse(null);
@@ -505,6 +517,10 @@ public class CalendarController {
             cleanedDescription = description.trim();
         }
 
+        if (!validateShiftPlanningDetails(planningDetails, planningBinding, redirectAttributes)) {
+            return redirectToManage(year, month);
+        }
+
         if (Double.compare(hours, 24) == 0 && Double.compare(shiftType.getHours(), 24) != 0) {
             String conflict = findRestViolationForShiftTypeUpdate(shiftType);
             if (conflict != null) {
@@ -520,12 +536,27 @@ public class CalendarController {
         shiftType.setStandby(standby != null);
         shiftType.setHomeOffice(homeOffice != null);
         shiftType.setDescription(cleanedDescription);
+        // Older form clients can still update the original fields without clearing planning details.
+        if (Boolean.TRUE.equals(planningFieldsSubmitted) || !planningDetails.isEmpty()) {
+            shiftType.setPlanningDetails(planningDetails.isEmpty() ? null : planningDetails);
+        }
 
         shiftTypeRepository.save(shiftType);
 
         redirectAttributes.addFlashAttribute("successMessage", "Műszak sikeresen módosítva: " + cleanedCode);
 
         return redirectToManage(year, month);
+    }
+
+    private boolean validateShiftPlanningDetails(ShiftPlanningDetails details, BindingResult binding,
+                                                 RedirectAttributes redirectAttributes) {
+        String message = binding.hasErrors() ? "Ellenőrizd a tervezési időpontokat és óraszámokat."
+                : details.validationMessage();
+        if (message != null) {
+            redirectAttributes.addFlashAttribute("errorMessage", message);
+            return false;
+        }
+        return true;
     }
 
     @PostMapping("/shift-types/delete")

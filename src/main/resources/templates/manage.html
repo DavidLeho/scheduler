@@ -57,7 +57,7 @@
       </label>
 
       <label>
-        Óraszám:
+        Naptárban használt óraszám:
         <input type="number" name="hours" min="0" step="0.5" value="8" required>
       </label>
 
@@ -83,6 +83,7 @@
         </label>
       </div>
 
+      <th:block th:replace="~{shift-planning-fields :: fields(null)}"></th:block>
       <button type="submit">Műszak hozzáadása</button>
     </form>
 
@@ -146,7 +147,7 @@
                 </label>
 
                 <label>
-                  Óraszám:
+                  Naptárban használt óraszám:
                   <input type="number"
                          name="hours"
                          min="0"
@@ -186,6 +187,7 @@
                        th:value="${shiftType.description}"
                        placeholder="Leírás">
               </label>
+              <th:block th:replace="~{shift-planning-fields :: fields(${shiftType.planningDetails})}"></th:block>
             </form>
 
             <div class="shift-action-row">
