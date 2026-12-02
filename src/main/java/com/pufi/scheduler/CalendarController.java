@@ -4,6 +4,7 @@ import com.pufi.scheduler.planning.PlanningContext;
 import com.pufi.scheduler.planning.ScheduleEntry;
 import com.pufi.scheduler.planning.rules.AssignmentRule.Violation;
 import com.pufi.scheduler.planning.rules.MandatoryRestRule;
+import com.pufi.scheduler.planning.ExtendedShiftEligibility;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
@@ -193,9 +194,13 @@ public class CalendarController {
             return "NORMAL_ONLY_ALLOWED_IN_NORMAL_ROW";
         }
 
+        LocalDate date = LocalDate.parse(request.getDate());
+        var eligibility = ExtendedShiftEligibility.check(employee, shiftType, date);
+        if (eligibility != ExtendedShiftEligibility.Result.ALLOWED) return eligibility.name();
+
         Violation restViolation = findRestConflict(
                 employee,
-                LocalDate.parse(request.getDate()),
+                date,
                 requestedLayer,
                 shiftType.getCode(),
                 shiftType.getHours()
@@ -577,6 +582,21 @@ public class CalendarController {
             }
         }
 
+        var proposed = new ShiftType(cleanedCode, hours, night != null, standby != null, homeOffice != null, cleanedDescription);
+        boolean replaceDetails = Boolean.TRUE.equals(planningFieldsSubmitted) || !planningDetails.isEmpty();
+        proposed.setPlanningDetails(replaceDetails
+                ? (planningDetails.isEmpty() ? null : planningDetails) : shiftType.getPlanningDetails());
+        if (ExtendedShiftEligibility.requiresAgreement(proposed)
+                && (!ExtendedShiftEligibility.requiresAgreement(shiftType)
+                || ExtendedShiftEligibility.coversNextDate(proposed) && !ExtendedShiftEligibility.coversNextDate(shiftType))) {
+            String ineligible = findIneligibleExtendedAssignment(shiftType, proposed);
+            if (ineligible != null) {
+                redirectAttributes.addFlashAttribute("errorMessage",
+                        "A módosítás után egy rögzített 24 órás normál műszak nem lenne engedélyezett: " + ineligible);
+                return redirectToManage(year, month) + "&section=shifts";
+            }
+        }
+
         shiftType.setCode(cleanedCode);
         shiftType.setHours(hours);
         shiftType.setNight(night != null);
@@ -584,8 +604,8 @@ public class CalendarController {
         shiftType.setHomeOffice(homeOffice != null);
         shiftType.setDescription(cleanedDescription);
         // Older form clients can still update the original fields without clearing planning details.
-        if (Boolean.TRUE.equals(planningFieldsSubmitted) || !planningDetails.isEmpty()) {
-            shiftType.setPlanningDetails(planningDetails.isEmpty() ? null : planningDetails);
+        if (replaceDetails) {
+            shiftType.setPlanningDetails(proposed.getPlanningDetails());
         }
 
         shiftTypeRepository.save(shiftType);
@@ -875,6 +895,20 @@ public class CalendarController {
                 )
         );
         return mandatoryRestRule.check(context, candidate).orElse(null);
+    }
+
+    private String findIneligibleExtendedAssignment(ShiftType current, ShiftType proposed) {
+        var assignments = assignmentRepository.findByShiftType(current).stream()
+                .filter(row -> Assignment.LAYER_NORMAL.equals(row.getAssignmentLayer()) && row.getEmployeeId() != null)
+                .sorted(java.util.Comparator.comparing(Assignment::getEmployeeId)).toList();
+        for (Assignment row : assignments) {
+            var employee = employeeRepository.findByIdForAssignmentWrite(row.getEmployeeId()).orElse(null);
+            if (employee != null && ExtendedShiftEligibility.check(employee, current.getId(), proposed, LocalDate.parse(row.getDate()))
+                    != ExtendedShiftEligibility.Result.ALLOWED) {
+                return employee.getName() + " (" + row.getDate() + ").";
+            }
+        }
+        return null;
     }
 
     private String findRestViolationForShiftTypeUpdate(ShiftType shiftType) {

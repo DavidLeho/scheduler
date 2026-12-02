@@ -90,6 +90,7 @@ test('BR-010 and BR-011 keep normal and standby shifts in separate rows', async 
 test('BR-014 locks and unlocks both rows immediately when a 24-hour shift changes', async ({ calendar, testData }) => {
   const employee = await testData.createEmployee();
   const longShift = await testData.createShift(24);
+  await testData.authorizeExtendedShift(employee, longShift);
   const normal = await testData.createShift(8);
   await calendar.open(2026, 11);
 
@@ -125,6 +126,7 @@ test('BR-014 locks and unlocks both rows immediately when a 24-hour shift change
 test('BR-015 reports a second-day conflict across months and preserves both rest markers', async ({ calendar, testData, page }) => {
   const employee = await testData.createEmployee();
   const longShift = await testData.createShift(24);
+  await testData.authorizeExtendedShift(employee, longShift);
   const standby = await testData.createShift(6, { standby: true });
   const unavailable = calendar.cell(employee.id, '2026-12-01', 'NORMAL');
   const vacation = calendar.cell(employee.id, '2026-12-02', 'NORMAL');

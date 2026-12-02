@@ -5,6 +5,12 @@ import com.pufi.scheduler.AssignmentRepository;
 import com.pufi.scheduler.Employee;
 import com.pufi.scheduler.EmployeeRepository;
 import com.pufi.scheduler.ShiftType;
+import com.pufi.scheduler.ShiftPlanningDetails;
+import com.jayway.jsonpath.JsonPath;
+import java.time.LocalTime;
+import java.util.Set;
+import java.util.UUID;
+import org.springframework.mock.web.MockHttpSession;
 import com.pufi.scheduler.ShiftTypeRepository;
 import java.time.YearMonth;
 import java.time.LocalDate;
@@ -41,6 +47,9 @@ class SchedulePlanningIntegrationTests {
     private ShiftTypeRepository shiftTypes;
     @Autowired
     private AssignmentRepository assignments;
+
+    @Autowired
+    private PlanningTeamRepository teams;
 
     private MockMvc mvc;
     private Employee firstEmployee;
@@ -109,6 +118,45 @@ class SchedulePlanningIntegrationTests {
                 .andExpect(jsonPath("$.suggestions[1].employeeId").value(not(firstEmployee.getId().intValue())))
                 .andExpect(jsonPath("$.suggestions[2].employeeId").value(firstEmployee.getId().intValue()));
 
+        assertEquals(0, forMonth(month).size());
+    }
+
+    @Test
+    void teamPreviewRequiresExtendedPermissionAndRejectsAcceptanceAfterWithdrawal() throws Exception {
+        var month = YearMonth.of(2037, 1);
+        var team = teams.save(new PlanningTeam("Extended shift preview team"));
+        var shift = new ShiftType("PLAN24N", 24, false, false, false, "");
+        shift.setPlanningDetails(new ShiftPlanningDetails(LocalTime.of(8, 0), LocalTime.of(8, 0),
+                true, 24.0, null, true, true));
+        shift = shiftTypes.save(shift);
+        var employee = new Employee("Extended shift preview employee", List.of(), 0);
+        employee.configurePlanning(team, Set.of(shift.getId()), false);
+        employees.save(employee);
+        mvc.perform(post("/planning-profiles").param("teamId", team.getId().toString()).param("name", "Extended preview")
+                        .param("year", "2037").param("month", "1").param("calendarRestMode", "OFF")
+                        .param("sundayRestMode", "OFF").param("holidayDay", "1").param("holidayOverridesWeekend", "true"))
+                .andExpect(status().is3xxRedirection());
+        var profile = context.getBean(TeamRuleProfileRepository.class).findAllByOrderByTeamNameAscNameAsc().stream()
+                .filter(row -> row.getTeam().getId().equals(team.getId())).findFirst().orElseThrow();
+        var preview = get("/schedule-planning/team-preview").param("year", "2037").param("month", "1")
+                .param("teamId", team.getId().toString()).param("profileId", profile.getId().toString());
+        mvc.perform(preview).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("INFEASIBLE"))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("megállapodás")));
+
+        UUID id = UUID.randomUUID();
+        employee.registerAgreement(new WorkAgreement(id, "APPROVAL-SYNTHETIC", month.atDay(1), month.atDay(2),
+                null, true, false));
+        employees.save(employee);
+        var response = mvc.perform(preview).andExpect(status().isOk())
+                .andExpect(jsonPath("$.suggestions[0].date").value("2037-01-01")).andReturn();
+        String token = JsonPath.read(response.getResponse().getContentAsString(), "$.token");
+        mvc.perform(post("/employees/agreements/revoke").param("employeeId", employee.getId().toString())
+                        .param("agreementId", id.toString()).param("revokedFrom", "2037-01-02")
+                        .param("year", "2037").param("month", "1"))
+                .andExpect(status().is3xxRedirection());
+        mvc.perform(post("/schedule-planning/team-apply").session((MockHttpSession) response.getRequest().getSession(false))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"" + token + "\"}"))
+                .andExpect(status().isConflict());
         assertEquals(0, forMonth(month).size());
     }
 

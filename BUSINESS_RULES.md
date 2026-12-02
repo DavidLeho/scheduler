@@ -450,6 +450,12 @@ The employee editor records a document reference, an inclusive effective start a
 
 **Source.** [WorkAgreement](src/main/java/com/pufi/scheduler/planning/WorkAgreement.java) and [WorkAgreementController](src/main/java/com/pufi/scheduler/planning/WorkAgreementController.java). The browser test checks validation, persistence and revocation.
 
+### BR-048 — Authorization for 24-hour normal shifts
+
+A 24-hour normal shift requires both the worker's eligibility for the shift type and one extended-shift agreement covering every local date touched by the assignment. Configured start/end times determine nominal duration. Legacy types without times use the calendar duration and require coverage through the next date. An assignment ending exactly at midnight does not occupy the subsequent date. The manual calendar, demo generator, and team planner apply this check to new placements. A catalog change that would introduce an unauthorized 24-hour normal assignment is rejected. The team planner reports unauthorized fixed 24-hour normal assignments in the planned month and preserves those rows. Acceptance rechecks the effective authorization. Standby uses its established rules.
+
+**Source.** [ExtendedShiftEligibility](src/main/java/com/pufi/scheduler/planning/ExtendedShiftEligibility.java). Integration tests cover expiry at a year boundary, catalog changes, a permitted preview, and withdrawal before acceptance.
+
 ## Unresolved product questions
 
 - The stored vacation allocation and selected-month balance do not establish an annual accounting policy. Carryover, cross-month deduction and approval requirements need a product decision.

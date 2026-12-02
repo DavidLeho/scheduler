@@ -203,8 +203,9 @@ public class TeamSchedulePlanningService {
             else holidays.remove(date);
             if (day.isWorkingDay()) workingDays.add(date);
         }
+        Set<Placement> prohibited = prohibitedExtendedShifts(month, members, types, fixed);
         var problem = new PlanningProblem(month, zone, rules, solverMembers,
-                types.stream().map(TeamPlanningInput::shift).toList(), holidays, workingDays, fixed, history);
+                types.stream().map(TeamPlanningInput::shift).toList(), holidays, workingDays, fixed, history, prohibited);
         // Keep the manual calendar invariant even when the profile disables its own after-shift rule.
         Set<String> mandatoryTriggers = types.stream()
                 .filter(shift -> ScheduleEntry.isTwentyFourHours(shift.getCode(), shift.getHours()))
@@ -213,6 +214,33 @@ public class TeamSchedulePlanningService {
                 MandatoryRestRule.REST_DAYS, mandatoryTriggers, Set.of(Kind.WORK, Kind.STANDBY));
         return new Snapshot(profile.getVersion(), problem, baseline, memberNames, displayShifts,
                 existing.stream().map(ScheduleEntry::from).collect(Collectors.toUnmodifiableSet()));
+    }
+
+    private static Set<Placement> prohibitedExtendedShifts(YearMonth month, List<Employee> members, List<ShiftType> types,
+                                                            Set<Placement> fixed) {
+        var extended = types.stream().filter(ExtendedShiftEligibility::requiresAgreement).toList();
+        if (extended.isEmpty()) return Set.of();
+
+        Set<Placement> prohibited = new HashSet<>();
+        for (Employee employee : members) {
+            String employeeId = employee.getId().toString();
+            for (ShiftType shift : extended) {
+                String shiftId = shift.getId().toString();
+                boolean eligible = employee.getEligibleShiftIds().contains(shift.getId());
+                for (LocalDate day = month.atDay(1); !day.isAfter(month.atEndOfMonth()); day = day.plusDays(1)) {
+                    var placement = new Placement(employeeId, day, shiftId);
+                    if ((eligible || fixed.contains(placement))
+                            && ExtendedShiftEligibility.check(employee, shift, day) != ExtendedShiftEligibility.Result.ALLOWED) {
+                        if (fixed.contains(placement)) {
+                            throw new IllegalArgumentException("Rögzített 24 órás normál műszakhoz hiányzik a műszakjogosultság "
+                                    + "vagy az érvényes megállapodás: " + employee.getName() + " (" + day + ").");
+                        }
+                        prohibited.add(placement);
+                    }
+                }
+            }
+        }
+        return Set.copyOf(prohibited);
     }
 
     private static Suggestion suggestion(Placement placement, Snapshot snapshot) {

@@ -122,6 +122,10 @@ function saveAssignmentToCell(cell, option) {
                 alert("Készenlétet csak az alsó készenléti sorba lehet tenni.");
             } else if (result === "NORMAL_ONLY_ALLOWED_IN_NORMAL_ROW") {
                 alert("Ezt a műszakot csak a felső normál sorba lehet tenni.");
+            } else if (result === "EXTENDED_SHIFT_TYPE_NOT_ELIGIBLE") {
+                alert("A dolgozó nem jogosult erre a 24 órás normál műszaktípusra.");
+            } else if (result === "EXTENDED_SHIFT_AGREEMENT_REQUIRED") {
+                alert("A 24 órás normál műszak teljes idejére érvényes megállapodás szükséges.");
             } else if (status === "REST_REQUIRED_AFTER_24H") {
                 alert(`A ${conflictDate} napján rögzített 24 órás műszak után két naptári nap pihenő kötelező.`);
             } else if (status === "REST_CONFLICT_AFTER_24H") {

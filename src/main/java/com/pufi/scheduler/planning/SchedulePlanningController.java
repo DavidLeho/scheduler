@@ -66,7 +66,14 @@ public class SchedulePlanningController {
     }
 
     private static String diagnosticMessage(TeamSchedulePlanningService.Preview preview) {
-        if (preview.staffingShortage() != null) return shortageMessage(preview.staffingShortage());
+        if (preview.staffingShortage() != null) {
+            var shortage = preview.staffingShortage();
+            String message = shortageMessage(shortage);
+            if (preview.snapshot().problem().prohibited().stream().anyMatch(row -> row.date().equals(shortage.date()))) {
+                message += " A tervező ezen a napon a megállapodás nélkül maradt 24 órás normál műszakokat kizárta.";
+            }
+            return message;
+        }
         var fixed = preview.fixedLimit();
         if (fixed == null) {
             if (preview.conflictRules().isEmpty()) return null;

@@ -9,7 +9,12 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.context.WebApplicationContext;
 
+import com.pufi.scheduler.planning.WorkAgreement;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
 import static com.pufi.scheduler.Assignment.LAYER_NORMAL;
 import static com.pufi.scheduler.Assignment.LAYER_STANDBY;
@@ -131,6 +136,7 @@ class AssignmentIntegrationTests {
 
     @Test
     void protectsBothDaysOfTheNextMonthAndUnlocksAfterShortening() throws Exception {
+        authorizeExtendedShift(twentyFourHours);
         save(LAST_DAY_OF_MONTH, LAYER_NORMAL, twentyFourHours, "CREATED");
 
         for (String date : List.of(FIRST_DAY_OF_NEXT_MONTH, SECOND_DAY_OF_NEXT_MONTH)) {
@@ -149,6 +155,7 @@ class AssignmentIntegrationTests {
 
     @Test
     void rejectsUpdatingToTwentyFourHoursWhenTheNextMonthAlreadyHasWork() throws Exception {
+        authorizeExtendedShift(twentyFourHours);
         save(LAST_DAY_OF_MONTH, LAYER_NORMAL, normal, "CREATED");
         save(FIRST_DAY_OF_NEXT_MONTH, LAYER_NORMAL, normal, "CREATED");
         save(LAST_DAY_OF_MONTH, LAYER_NORMAL, twentyFourHours, "REST_CONFLICT_AFTER_24H|2026-12-01|NORMAL");
@@ -196,6 +203,44 @@ class AssignmentIntegrationTests {
 
         assertEquals(8, assignment(LAST_DAY_OF_MONTH, LAYER_NORMAL).getHours());
         assertEquals(standby.getId(), assignment(SECOND_DAY_OF_NEXT_MONTH, LAYER_STANDBY).getShiftTypeId());
+    }
+
+    @Test
+    void requiresShiftEligibilityAndAnAgreementForBothDatesOfATimedTwentyFourHourShift() throws Exception {
+        normal.setPlanningDetails(new ShiftPlanningDetails(LocalTime.of(8, 0), LocalTime.of(8, 0),
+                true, 24.0, null, true, true));
+        shiftTypes.save(normal);
+        save("2041-12-31", LAYER_NORMAL, normal, "EXTENDED_SHIFT_TYPE_NOT_ELIGIBLE");
+
+        employee.configurePlanning(null, Set.of(normal.getId()), false);
+        employee.registerAgreement(new WorkAgreement(UUID.randomUUID(), "EXPIRES-BEFORE-END",
+                LocalDate.of(2041, 12, 31), LocalDate.of(2041, 12, 31), null, true, false));
+        employees.save(employee);
+        save("2041-12-31", LAYER_NORMAL, normal, "EXTENDED_SHIFT_AGREEMENT_REQUIRED");
+        assertTrue(assignments.findByEmployee(employee).isEmpty());
+
+        employee.registerAgreement(new WorkAgreement(UUID.randomUUID(), "COVERS-ENTIRE-SHIFT",
+                LocalDate.of(2041, 12, 31), LocalDate.of(2042, 1, 1), null, true, false));
+        employees.save(employee);
+        save("2041-12-31", LAYER_NORMAL, normal, "CREATED");
+    }
+
+    @Test
+    void blocksChangingAnAssignedShiftIntoAnUnauthorizedExtendedShift() throws Exception {
+        save(LAST_DAY_OF_MONTH, LAYER_NORMAL, normal, "CREATED");
+        mvc.perform(post("/shift-types/update")
+                        .param("id", normal.getId().toString()).param("code", normal.getCode())
+                        .param("hours", "24").param("year", "2026").param("month", "11"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attribute("errorMessage", containsString("nem lenne engedélyezett")));
+        assertEquals(8, assignment(LAST_DAY_OF_MONTH, LAYER_NORMAL).getHours());
+    }
+
+    private void authorizeExtendedShift(ShiftType shift) {
+        employee.configurePlanning(null, Set.of(shift.getId()), false);
+        employee.registerAgreement(new WorkAgreement(UUID.randomUUID(), "SYNTHETIC-REST-TEST",
+                LocalDate.of(2026, 1, 1), null, null, true, false));
+        employees.save(employee);
     }
 
     @Test

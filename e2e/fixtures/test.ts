@@ -51,6 +51,15 @@ class TestData {
     return code;
   }
 
+  async authorizeExtendedShift(employee: { id: string; name: string }, code: string): Promise<void> {
+    await this.management.open('shifts');
+    const shiftId = await this.management.recordId(this.management.shift(code), '/shift-types/update');
+    await this.post('/employees/update', { id: employee.id, name: employee.name, vacationHours: '32',
+      teamId: '0', eligibleShiftIds: shiftId });
+    await this.post('/employees/agreements', { employeeId: employee.id, documentReference: 'SYNTHETIC-REST-TEST',
+      validFrom: '2026-01-01', extendedShiftAllowed: 'true' });
+  }
+
   shiftCode(prefix = 'E'): string {
     const code = `${prefix}${randomUUID().slice(0, 8).toUpperCase()}`;
     this.names.shift.push(code);

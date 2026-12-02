@@ -54,6 +54,9 @@ public class ScheduleGenerator {
                 continue;
             }
             for (ShiftType shift : shifts) {
+                if (ExtendedShiftEligibility.check(employee, shift, date) != ExtendedShiftEligibility.Result.ALLOWED) {
+                    continue;
+                }
                 ScheduleEntry candidate = new ScheduleEntry(employee.getId(), date, Assignment.LAYER_NORMAL,
                         shift.getCode(), shift.getHours());
                 if (rules.stream().allMatch(rule -> rule.check(context, candidate).isEmpty())) {

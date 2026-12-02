@@ -10,7 +10,13 @@ import java.util.Set;
 
 public record PlanningProblem(YearMonth month, ZoneId zone, RuleProfile profile, List<Employee> employees,
                               List<ShiftType> shiftTypes, Set<LocalDate> holidays, Set<LocalDate> workingDays,
-                              Set<Placement> fixed, Set<Placement> history) {
+                              Set<Placement> fixed, Set<Placement> history, Set<Placement> prohibited) {
+
+    public PlanningProblem(YearMonth month, ZoneId zone, RuleProfile profile, List<Employee> employees,
+                           List<ShiftType> shiftTypes, Set<LocalDate> holidays, Set<LocalDate> workingDays,
+                           Set<Placement> fixed, Set<Placement> history) {
+        this(month, zone, profile, employees, shiftTypes, holidays, workingDays, fixed, history, Set.of());
+    }
 
     public PlanningProblem(YearMonth month, ZoneId zone, RuleProfile profile, List<Employee> employees,
                            List<ShiftType> shiftTypes, Set<LocalDate> holidays, Set<LocalDate> workingDays,
@@ -33,6 +39,7 @@ public record PlanningProblem(YearMonth month, ZoneId zone, RuleProfile profile,
         workingDays = Set.copyOf(workingDays);
         fixed = Set.copyOf(fixed);
         history = Set.copyOf(history);
+        prohibited = Set.copyOf(prohibited);
     }
 
     boolean isWorkday(LocalDate date) {

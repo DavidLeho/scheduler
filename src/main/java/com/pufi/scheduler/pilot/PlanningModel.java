@@ -52,10 +52,11 @@ final class PlanningModel {
             var standbyCoverage = problem.profile().standbyCoverage().get(problem.dayType(date));
             for (Employee employee : problem.employees()) {
                 for (ShiftType shift : problem.shiftTypes()) {
-                    if (shift.kind().timed() && employee.canWork(shift)
+                    var placement = new Placement(employee.id(), date, shift.code());
+                    if (shift.kind().timed() && employee.canWork(shift) && !problem.prohibited().contains(placement)
                             && (shift.kind() != ShiftType.Kind.STANDBY || standbyCoverage == null
                             || standbyCoverage.shiftCodes().contains(shift.code()))) {
-                        add(new Placement(employee.id(), date, shift.code()), shift);
+                        add(placement, shift);
                     }
                 }
             }
@@ -73,7 +74,7 @@ final class PlanningModel {
                 choice = add(fixed, shift);
             }
             model.addEquality(choice.selected(), 1);
-            if (shift.kind().timed() && !employee.canWork(shift)) {
+            if (problem.prohibited().contains(fixed) || shift.kind().timed() && !employee.canWork(shift)) {
                 model.addEquality(choice.selected(), 0);
             }
         }
