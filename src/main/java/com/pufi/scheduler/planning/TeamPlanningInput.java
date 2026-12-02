@@ -39,7 +39,10 @@ final class TeamPlanningInput {
                 Map.of(DayType.WEEKDAY, value(settings.weekdayOffice()),
                         DayType.WEEKEND, value(settings.weekendOffice()),
                         DayType.HOLIDAY, value(settings.holidayOffice())), standbyCoverage(profile),
-                settings.monthlyStandbyLimitHours() == null ? null : settings.monthlyStandbyLimitHours() * 60);
+                settings.monthlyStandbyLimitHours() == null ? null : settings.monthlyStandbyLimitHours() * 60,
+                settings.workdayHours() == null ? null : new RuleProfile.MonthlyWork(
+                        settings.workdayHours() * 60, value(settings.monthlyWorkShortfallHours()) * 60,
+                        value(settings.monthlyWorkExcessHours()) * 60));
     }
 
     private static Map<DayType, RuleProfile.StandbyCoverage> standbyCoverage(TeamRuleProfile profile) {
@@ -66,7 +69,8 @@ final class TeamPlanningInput {
         String id = source.getId().toString();
         if (ScheduleEntry.isRestCode(source.getCode())) {
             Kind kind = "-".equals(source.getCode().trim()) ? Kind.UNAVAILABLE : Kind.VACATION;
-            return new ShiftType(id, kind, null, null, 0, 0, 0, Location.NONE, Set.of());
+            int creditedMinutes = kind == Kind.VACATION ? (int) Math.round(source.getHours() * 60) : 0;
+            return new ShiftType(id, kind, null, null, 0, creditedMinutes, 0, Location.NONE, Set.of());
         }
         ShiftPlanningDetails details = source.getPlanningDetails();
         if (details == null || details.startTime() == null || details.endTime() == null) {

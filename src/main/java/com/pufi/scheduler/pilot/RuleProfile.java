@@ -7,7 +7,16 @@ import java.util.Set;
 public record RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>> staffingMinimums,
                           boolean holidayOverridesWeekend, ElapsedRest elapsedRest, CalendarRest calendarRest,
                           SundayRest sundayRest, Map<DayType, Integer> officeMinimums,
-                          Map<DayType, StandbyCoverage> standbyCoverage, Integer monthlyStandbyLimitMinutes) {
+                          Map<DayType, StandbyCoverage> standbyCoverage, Integer monthlyStandbyLimitMinutes,
+                          MonthlyWork monthlyWork) {
+
+    public RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>> staffingMinimums,
+                       boolean holidayOverridesWeekend, ElapsedRest elapsedRest, CalendarRest calendarRest,
+                       SundayRest sundayRest, Map<DayType, Integer> officeMinimums,
+                       Map<DayType, StandbyCoverage> standbyCoverage, Integer monthlyStandbyLimitMinutes) {
+        this(id, staffingMinimums, holidayOverridesWeekend, elapsedRest, calendarRest, sundayRest, officeMinimums,
+                standbyCoverage, monthlyStandbyLimitMinutes, null);
+    }
 
     public RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>> staffingMinimums,
                        boolean holidayOverridesWeekend, ElapsedRest elapsedRest, CalendarRest calendarRest,
@@ -48,6 +57,14 @@ public record RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>
         Objects.requireNonNull(elapsedRest);
         Objects.requireNonNull(calendarRest);
         Objects.requireNonNull(sundayRest);
+    }
+
+    public record MonthlyWork(int workdayMinutes, int shortfallMinutes, int excessMinutes) {
+        public MonthlyWork {
+            if (workdayMinutes <= 0 || workdayMinutes > 1440 || shortfallMinutes < 0 || excessMinutes < 0) {
+                throw new IllegalArgumentException("Invalid monthly work target or tolerance");
+            }
+        }
     }
 
     public record StandbyCoverage(Map<ShiftType.Period, Integer> minimums, Set<String> shiftCodes) {

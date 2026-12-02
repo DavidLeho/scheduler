@@ -324,6 +324,14 @@ A team profile can cap each employee's standby hours for the month being planned
 
 **Source.** [MonthlyStandbyRule](src/main/java/com/pufi/scheduler/pilot/MonthlyStandbyRule.java). The solver acceptance tests verify the exact limit, a one-minute excess and adjacent-month exclusion. The profile browser test verifies persistence.
 
+### BR-032 — Monthly work-hour target and bounds
+
+For each employee, the solver multiplies the month's workdays by the profile's hours per workday. Weekday holidays are excluded and designated working Saturdays or Sundays are included. The profile's shortfall and excess set required bounds around that target. The solver prefers to reduce the deviation from the target within those bounds. Credited work and the system vacation credit count in full on the roster date. Standby and dates outside the planning month do not count. A blank workday target disables this rule. Blank tolerances become zero when a target is set.
+
+**Example.** A profile with 8 hours per workday and 32 hours of tolerance on either side requires 136–200 hours in a month with 21 workdays, with 168 hours as its target.
+
+**Source.** [MonthlyWorkRule](src/main/java/com/pufi/scheduler/pilot/MonthlyWorkRule.java). The solver acceptance tests cover holiday and substitute workday treatment, fixed work, vacation credit, standby and month boundaries. The profile browser test verifies persistence.
+
 ## Unresolved product questions
 
 - The stored vacation allocation and selected-month balance do not establish an annual accounting policy. Carryover, cross-month deduction and approval requirements need a product decision.

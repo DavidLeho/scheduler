@@ -105,9 +105,13 @@ final class PlanningModel {
             for (Literal term : terms) expression.add(term);
             expression.addTerm(violation, -1);
             model.addLessOrEqual(expression, limit);
-            penalties.addTerm(violation, policy.weight());
-            hasPenalties = true;
+            addPenalty(violation, policy.weight());
         }
+    }
+
+    void addPenalty(IntVar violation, int weight) {
+        penalties.addTerm(violation, weight);
+        hasPenalties = true;
     }
 
     void setObjective(boolean minimizeAdditions) {

@@ -28,6 +28,11 @@ public record PlanningProblem(YearMonth month, ZoneId zone, RuleProfile profile,
         fixed = Set.copyOf(fixed);
     }
 
+    boolean isWorkday(LocalDate date) {
+        return !holidays.contains(date) && (workingDays.contains(date)
+                || date.getDayOfWeek().getValue() <= DayOfWeek.FRIDAY.getValue());
+    }
+
     RuleProfile.DayType dayType(LocalDate date) {
         boolean weekend = !workingDays.contains(date)
                 && (date.getDayOfWeek() == DayOfWeek.SATURDAY || date.getDayOfWeek() == DayOfWeek.SUNDAY);

@@ -11,7 +11,7 @@ import java.util.List;
 public final class CpSatPlanner {
 
     private final List<SolverRule> rules = List.of(
-            new StaffingRule(), new MonthlyStandbyRule(), new ElapsedRestRule(), new CalendarRestRule(), new SundayRestRule()
+            new StaffingRule(), new MonthlyStandbyRule(), new MonthlyWorkRule(), new ElapsedRestRule(), new CalendarRestRule(), new SundayRestRule()
     );
 
     public Result solve(PlanningProblem problem, Duration timeLimit) {

@@ -316,6 +316,36 @@ class CpSatPlannerAcceptanceTests {
         }
     }
 
+    @Test
+    void monthlyWorkUsesWorkdaysAndVacationCreditsWithStandbyExcluded() {
+        var employee = new Employee("E01", Set.of("WORK", "ON"), true);
+        var work = new ShiftType("WORK", ShiftType.Kind.WORK, LocalTime.of(8, 0), LocalTime.of(20, 0),
+                0, 720, 0, ShiftType.Location.OFFICE, Set.of());
+        var vacation = new ShiftType("SZ", ShiftType.Kind.VACATION, null, null, 0, 480, 0,
+                ShiftType.Location.NONE, Set.of());
+        var on = new ShiftType("ON", ShiftType.Kind.STANDBY, LocalTime.of(8, 0), LocalTime.of(20, 0),
+                0, 0, 720, ShiftType.Location.NONE, Set.of());
+        var off = new RuleProfile.Policy(RuleProfile.Mode.OFF, 0);
+        var calendarOff = new RuleProfile.CalendarRest(off, 0, Set.of(), Set.of());
+        var profile = new RuleProfile("monthly-work", Map.of(), false,
+                new RuleProfile.ElapsedRest(off, 0, Set.of()), calendarOff,
+                new RuleProfile.SundayRest(off, 0, false, false), Map.of(), Map.of(), null,
+                new RuleProfile.MonthlyWork(60, 0, 0));
+        var fixed = Set.of(new Placement("E01", date(1), "WORK"), new Placement("E01", date(2), "SZ"),
+                new Placement("E01", date(3), "ON"),
+                new Placement("E01", LocalDate.of(2027, 1, 31), "WORK"));
+        var february = YearMonth.of(2027, 2);
+        // A weekday holiday and a replacement Saturday keep the target at twenty hours.
+        var problem = new PlanningProblem(february, ZoneId.of("Europe/Budapest"), profile,
+                List.of(employee), List.of(work, vacation, on), Set.of(date(4)), Set.of(date(6)), fixed);
+        var result = planner.solveForCalendar(problem, SOLVE_LIMIT, calendarOff);
+        assertEquals(CpSolverStatus.OPTIMAL, result.status());
+        assertEquals(3, result.placements().size());
+        var oneFewerWorkday = new PlanningProblem(february, problem.zone(), profile, problem.employees(),
+                problem.shiftTypes(), problem.holidays(), Set.of(), fixed);
+        assertInfeasible(planner.solveForCalendar(oneFewerWorkday, SOLVE_LIMIT, calendarOff));
+    }
+
     private PlanningProblem load(String profileName) throws IOException {
         PilotData data = read("noc-month.json", PilotData.class);
         return new PlanningProblem(data.month(), data.zone(), read(profileName, RuleProfile.class), data.employees(),

@@ -17,7 +17,8 @@ public record PlanningRules(Integer weekdayDay, Integer weekdayNight, Integer we
                             Integer weekdayStandbyDay, Integer weekdayStandbyNight,
                             Integer weekendStandbyDay, Integer weekendStandbyNight,
                             Integer holidayStandbyDay, Integer holidayStandbyNight,
-                            Integer monthlyStandbyLimitHours) {
+                            Integer monthlyStandbyLimitHours, Integer workdayHours,
+                            Integer monthlyWorkShortfallHours, Integer monthlyWorkExcessHours) {
     public enum Mode { OFF, REQUIRED, PREFERRED }
 
     public PlanningRules {
@@ -36,6 +37,9 @@ public record PlanningRules(Integer weekdayDay, Integer weekdayNight, Integer we
                 && within(weekendStandbyDay, 1000) && within(weekendStandbyNight, 1000)
                 && within(holidayStandbyDay, 1000) && within(holidayStandbyNight, 1000)
                 && within(monthlyStandbyLimitHours, 1000)
+                && (workdayHours == null || workdayHours > 0 && workdayHours <= 24)
+                && within(monthlyWorkShortfallHours, 1000) && within(monthlyWorkExcessHours, 1000)
+                && (workdayHours != null || monthlyWorkShortfallHours == null && monthlyWorkExcessHours == null)
                 && within(elapsedRestMinutes, 1440)
                 && validPolicy(calendarRestMode, calendarRestDays, 31, calendarRestWeight)
                 && validPolicy(sundayRestMode, sundayRestMinimum, 5, sundayRestWeight);
