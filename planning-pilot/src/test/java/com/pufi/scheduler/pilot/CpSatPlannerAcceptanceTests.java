@@ -403,6 +403,28 @@ class CpSatPlannerAcceptanceTests {
                 List.of(employee), List.of(home, low, high), Set.of(), Set.of()), SOLVE_LIMIT, calendarOff).placements());
     }
 
+    @Test
+    void workloadBalanceRedistributesRequiredWorkWithoutAddingExtraShifts() {
+        var day = ShiftType.Period.DAY;
+        var work = new ShiftType("WORK", ShiftType.Kind.WORK, LocalTime.of(8, 0), LocalTime.of(16, 0),
+                0, 480, 0, ShiftType.Location.OFFICE, Set.of(day));
+        var off = new RuleProfile.Policy(RuleProfile.Mode.OFF, 0);
+        var calendarOff = new RuleProfile.CalendarRest(off, 0, Set.of(), Set.of());
+        var profile = new RuleProfile("balance", Map.of(RuleProfile.DayType.WEEKDAY, Map.of(day, 1)), true,
+                new RuleProfile.ElapsedRest(off, 0, Set.of()), calendarOff,
+                new RuleProfile.SundayRest(off, 0, false, false), Map.of(), Map.of(), null, null, null, null,
+                new RuleProfile.WorkloadBalance(1, 1));
+        var fixed = new Placement("E01", date(1), "WORK");
+        var problem = new PlanningProblem(YearMonth.of(2027, 2), ZoneId.of("Europe/Budapest"), profile,
+                List.of(new Employee("E01", Set.of("WORK"), false), new Employee("E02", Set.of("WORK"), false)),
+                List.of(work), Set.of(), Set.of(fixed));
+        var result = planner.solveForCalendar(problem, SOLVE_LIMIT, calendarOff);
+        assertEquals(CpSolverStatus.OPTIMAL, result.status());
+        assertEquals(20, result.placements().size());
+        assertEquals(10, result.placements().stream().filter(row -> row.employeeId().equals("E01")).count());
+        assertTrue(result.placements().contains(fixed));
+    }
+
     private PlanningProblem load(String profileName) throws IOException {
         PilotData data = read("noc-month.json", PilotData.class);
         return new PlanningProblem(data.month(), data.zone(), read(profileName, RuleProfile.class), data.employees(),

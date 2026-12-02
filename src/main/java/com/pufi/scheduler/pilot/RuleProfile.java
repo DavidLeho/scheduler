@@ -8,7 +8,16 @@ public record RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>
                           boolean holidayOverridesWeekend, ElapsedRest elapsedRest, CalendarRest calendarRest,
                           SundayRest sundayRest, Map<DayType, Integer> officeMinimums,
                           Map<DayType, StandbyCoverage> standbyCoverage, Integer monthlyStandbyLimitMinutes,
-                          MonthlyWork monthlyWork, ShiftLimits shiftLimits, OfficeShare officeShare) {
+                          MonthlyWork monthlyWork, ShiftLimits shiftLimits, OfficeShare officeShare, WorkloadBalance workloadBalance) {
+
+    public RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>> staffingMinimums,
+                       boolean holidayOverridesWeekend, ElapsedRest elapsedRest, CalendarRest calendarRest,
+                       SundayRest sundayRest, Map<DayType, Integer> officeMinimums,
+                       Map<DayType, StandbyCoverage> standbyCoverage, Integer monthlyStandbyLimitMinutes,
+                       MonthlyWork monthlyWork, ShiftLimits shiftLimits, OfficeShare officeShare) {
+        this(id, staffingMinimums, holidayOverridesWeekend, elapsedRest, calendarRest, sundayRest, officeMinimums,
+                standbyCoverage, monthlyStandbyLimitMinutes, monthlyWork, shiftLimits, officeShare, null);
+    }
 
     public RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>> staffingMinimums,
                        boolean holidayOverridesWeekend, ElapsedRest elapsedRest, CalendarRest calendarRest,
@@ -76,6 +85,14 @@ public record RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>
         Objects.requireNonNull(elapsedRest);
         Objects.requireNonNull(calendarRest);
         Objects.requireNonNull(sundayRest);
+    }
+
+    public record WorkloadBalance(int hoursWeight, int shiftsWeight) {
+        public WorkloadBalance {
+            if (hoursWeight < 0 || shiftsWeight < 0) {
+                throw new IllegalArgumentException("Workload fairness weights cannot be negative");
+            }
+        }
     }
 
     public record OfficeShare(int targetPercent, int tolerancePoints) {

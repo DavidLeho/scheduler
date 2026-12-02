@@ -356,6 +356,14 @@ For each employee, the solver requires the office share of credited normal work 
 
 **Source.** [OfficeShareRule](src/main/java/com/pufi/scheduler/pilot/OfficeShareRule.java). Solver tests cover the hard floor, the tie-break and months without work. The profile browser test verifies target and tolerance persistence.
 
+### BR-036 — Monthly workload balance
+
+The profile can set independent weights for credited work minutes and the number of normal work shifts. The solver minimizes the weighted differences between the most- and least-loaded team member among otherwise equal plans. Existing and proposed normal work for the month count. Standby and rest markers do not count, and this preference does not add shifts solely to improve balance. Blank or zero weights disable the corresponding preference.
+
+**Example.** Twenty identical required shifts can be shared as ten shifts per employee if two employees have the same eligibility and availability.
+
+**Source.** [WorkloadBalanceRule](src/main/java/com/pufi/scheduler/pilot/WorkloadBalanceRule.java). The solver acceptance test verifies redistribution, fixed work preservation and the number of additions.
+
 ## Unresolved product questions
 
 - The stored vacation allocation and selected-month balance do not establish an annual accounting policy. Carryover, cross-month deduction and approval requirements need a product decision.

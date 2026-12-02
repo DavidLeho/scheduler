@@ -32,6 +32,8 @@ test('saves and edits the rules of a team profile', async ({ management, page, t
   await newProfile.getByLabel('Műszak maximális névleges hossza órában').fill('12');
   await newProfile.getByLabel('Irodai cél százalékban').fill('60');
   await newProfile.getByLabel('Megengedett eltérés lefelé százalékpontban').fill('5');
+  await newProfile.getByLabel('Munkaórák súlya').fill('2');
+  await newProfile.getByLabel('Műszakdarabszám súlya').fill('3');
   const rest = newProfile.getByRole('group', { name: 'Pihenőnapok kijelölt műszakok után' });
   await rest.getByRole('combobox', { name: 'Mód' }).selectOption('PREFERRED');
   await rest.getByLabel('Pihenőnapok száma').fill('2');
@@ -57,6 +59,8 @@ test('saves and edits the rules of a team profile', async ({ management, page, t
   await expect(editor.getByLabel('Műszak maximális névleges hossza órában')).toHaveValue('12');
   await expect(editor.getByLabel('Irodai cél százalékban')).toHaveValue('60');
   await expect(editor.getByLabel('Megengedett eltérés lefelé százalékpontban')).toHaveValue('5');
+  await expect(editor.getByLabel('Munkaórák súlya')).toHaveValue('2');
+  await expect(editor.getByLabel('Műszakdarabszám súlya')).toHaveValue('3');
   const savedRest = editor.getByRole('group', { name: 'Pihenőnapok kijelölt műszakok után' });
   await expect(savedRest.getByRole('combobox', { name: 'Mód' })).toHaveValue('PREFERRED');
   await expect(savedRest.getByLabel(shift, { exact: true })).toBeChecked();

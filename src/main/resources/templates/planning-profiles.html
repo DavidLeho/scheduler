@@ -167,6 +167,14 @@
       <p class="manage-editor-wide">A cél mínusz az eltérés a kötelező minimum. A cél fölötti irodai arány megengedett.</p>
     </fieldset>
     <fieldset class="manage-editor-group">
+      <legend>Havi terhelés kiegyenlítése</legend>
+      <label>Munkaórák súlya<input type="number" name="workBalanceHoursWeight" min="0" max="1000"
+                                th:value="${rules == null ? null : rules.workBalanceHoursWeight()}"></label>
+      <label>Műszakdarabszám súlya<input type="number" name="workBalanceShiftWeight" min="0" max="1000"
+                                     th:value="${rules == null ? null : rules.workBalanceShiftWeight()}"></label>
+      <p class="manage-editor-wide">Az üres vagy nulla súly kikapcsolja az adott szempontot. Munkaidőnél a különbséget percben méri a motor.</p>
+    </fieldset>
+    <fieldset class="manage-editor-group">
       <legend>Szabad vasárnapok</legend>
         <label>Mód
           <select name="sundayRestMode">

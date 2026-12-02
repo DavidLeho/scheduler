@@ -46,7 +46,9 @@ final class TeamPlanningInput {
                 new RuleProfile.ShiftLimits(minutes(settings.maximumShiftHours()),
                         minutes(settings.consecutiveRestMinimumHours())),
                 settings.officeTargetPercent() == null ? null : new RuleProfile.OfficeShare(
-                        settings.officeTargetPercent(), value(settings.officeTolerancePoints())));
+                        settings.officeTargetPercent(), value(settings.officeTolerancePoints())),
+                new RuleProfile.WorkloadBalance(value(settings.workBalanceHoursWeight()),
+                        value(settings.workBalanceShiftWeight())));
     }
 
     private static Map<DayType, RuleProfile.StandbyCoverage> standbyCoverage(TeamRuleProfile profile) {
