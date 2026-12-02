@@ -374,6 +374,35 @@ class CpSatPlannerAcceptanceTests {
                 720, 0, ShiftType.Location.OFFICE, Set.of());
     }
 
+    @Test
+    void officeShareRequiresTheMinimumAndPrefersTheTargetAmongEquallySizedPlans() {
+        var employee = new Employee("E01", Set.of("HOME", "OFFICE-LOW", "OFFICE-HIGH"), false);
+        var home = new ShiftType("HOME", ShiftType.Kind.WORK, LocalTime.of(8, 0), LocalTime.of(16, 0),
+                0, 480, 0, ShiftType.Location.HOME, Set.of());
+        var low = new ShiftType("OFFICE-LOW", ShiftType.Kind.WORK, LocalTime.of(8, 0), LocalTime.of(18, 0),
+                0, 600, 0, ShiftType.Location.OFFICE, Set.of());
+        var high = new ShiftType("OFFICE-HIGH", ShiftType.Kind.WORK, LocalTime.of(8, 0), LocalTime.of(20, 0),
+                0, 720, 0, ShiftType.Location.OFFICE, Set.of());
+        var off = new RuleProfile.Policy(RuleProfile.Mode.OFF, 0);
+        var calendarOff = new RuleProfile.CalendarRest(off, 0, Set.of(), Set.of());
+        var profile = new RuleProfile("office-share", Map.of(), true,
+                new RuleProfile.ElapsedRest(off, 0, Set.of()), calendarOff,
+                new RuleProfile.SundayRest(off, 0, false, false), Map.of(), Map.of(), null, null, null,
+                new RuleProfile.OfficeShare(60, 5));
+        var fixed = new Placement("E01", date(1), "HOME");
+        var month = YearMonth.of(2027, 2);
+        var problem = new PlanningProblem(month, ZoneId.of("Europe/Budapest"), profile,
+                List.of(employee), List.of(home, low, high), Set.of(), Set.of(fixed));
+        var result = planner.solveForCalendar(problem, SOLVE_LIMIT, calendarOff);
+        assertEquals(CpSolverStatus.OPTIMAL, result.status());
+        assertEquals(2, result.placements().size());
+        assertTrue(result.placements().stream().anyMatch(row -> row.shiftCode().equals("OFFICE-HIGH")));
+        assertInfeasible(planner.solveForCalendar(new PlanningProblem(month, problem.zone(), profile,
+                List.of(employee), List.of(home), Set.of(), Set.of(fixed)), SOLVE_LIMIT, calendarOff));
+        assertEquals(List.of(), planner.solveForCalendar(new PlanningProblem(month, problem.zone(), profile,
+                List.of(employee), List.of(home, low, high), Set.of(), Set.of()), SOLVE_LIMIT, calendarOff).placements());
+    }
+
     private PlanningProblem load(String profileName) throws IOException {
         PilotData data = read("noc-month.json", PilotData.class);
         return new PlanningProblem(data.month(), data.zone(), read(profileName, RuleProfile.class), data.employees(),

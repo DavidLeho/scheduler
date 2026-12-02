@@ -159,6 +159,14 @@
       </div>
     </fieldset>
     <fieldset class="manage-editor-group">
+      <legend>Havi irodai arány</legend>
+      <label>Irodai cél százalékban<input type="number" name="officeTargetPercent" min="1" max="100"
+                                       th:value="${rules == null ? null : rules.officeTargetPercent()}"></label>
+      <label>Megengedett eltérés lefelé százalékpontban<input type="number" name="officeTolerancePoints" min="0" max="100"
+                                                          th:value="${rules == null ? null : rules.officeTolerancePoints()}"></label>
+      <p class="manage-editor-wide">A cél mínusz az eltérés a kötelező minimum. A cél fölötti irodai arány megengedett.</p>
+    </fieldset>
+    <fieldset class="manage-editor-group">
       <legend>Szabad vasárnapok</legend>
         <label>Mód
           <select name="sundayRestMode">

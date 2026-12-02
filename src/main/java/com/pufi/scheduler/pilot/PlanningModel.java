@@ -27,6 +27,8 @@ final class PlanningModel {
     private final Map<Placement, Choice> choices = new LinkedHashMap<>();
     private final LinearExprBuilder penalties = LinearExpr.newBuilder();
     private boolean hasPenalties;
+    private final LinearExprBuilder tieBreakers = LinearExpr.newBuilder();
+    private long tieBreakerBound;
 
     PlanningModel(PlanningProblem problem) {
         this.problem = problem;
@@ -114,20 +116,27 @@ final class PlanningModel {
         hasPenalties = true;
     }
 
+    void addTieBreaker(IntVar term, int weight, long maximum) {
+        tieBreakers.addTerm(term, weight);
+        tieBreakerBound = Math.addExact(tieBreakerBound, Math.multiplyExact(weight, maximum));
+    }
+
     void setObjective(boolean minimizeAdditions) {
-        if (!minimizeAdditions) {
+        if (!minimizeAdditions && tieBreakerBound == 0) {
             if (hasPenalties) model.minimize(penalties);
             return;
         }
 
-        // Give any one-point improvement in the profile score precedence over all extra shifts.
+        // Primary profile penalties outweigh extra shifts, which outweigh tie-breaking preferences.
         var objective = LinearExpr.newBuilder();
-        objective.addTerm(penalties, choices.size() + 1L);
-        for (Choice choice : choices.values()) {
-            if (!problem.fixed().contains(choice.placement())) {
-                objective.add(choice.selected());
+        long scale = Math.addExact(tieBreakerBound, 1);
+        objective.addTerm(penalties, Math.multiplyExact(minimizeAdditions ? choices.size() + 1L : 1L, scale));
+        if (minimizeAdditions) {
+            for (Choice choice : choices.values()) {
+                if (!problem.fixed().contains(choice.placement())) objective.addTerm(choice.selected(), scale);
             }
         }
+        objective.addTerm(tieBreakers, 1);
         model.minimize(objective);
     }
 

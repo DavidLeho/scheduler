@@ -91,7 +91,7 @@ The app uses the OR-Tools CP-SAT engine for team profiles. Maven downloads its J
 
 - The default project configuration has no application login or authorization and enables the database console. Treat it as local development configuration.
 - The calendar fetches all assignments and matches them to visible cells in the browser.
-- Team-based automatic planning supports minimum day, night and office staffing, elapsed rest, after-shift rest, and free Sundays. Skills coverage, workload balancing are pending, along with optimization for monthly office-hour ratios. The calendar displays the credited office hours and their share of credited work. The initial demonstration remains available in the team selector.
+- Team-based automatic planning supports minimum day, night and office staffing, elapsed rest, after-shift rest, and free Sundays. Skills coverage, workload balancing are pending. The planner supports a mandatory monthly office share and an office ratio target. The calendar displays the credited office hours and their share of credited work. The initial demonstration remains available in the team selector.
 - Vacation remaining is a selected-month calculation against a stored base. A cumulative annual vacation ledger is absent.
 - Shift metadata is read from the current shift type, so catalog edits can alter historical display and totals.
 - The workbook is an export of four record sets. There is no import workflow or special-day worksheet.

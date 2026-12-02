@@ -8,7 +8,16 @@ public record RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>
                           boolean holidayOverridesWeekend, ElapsedRest elapsedRest, CalendarRest calendarRest,
                           SundayRest sundayRest, Map<DayType, Integer> officeMinimums,
                           Map<DayType, StandbyCoverage> standbyCoverage, Integer monthlyStandbyLimitMinutes,
-                          MonthlyWork monthlyWork, ShiftLimits shiftLimits) {
+                          MonthlyWork monthlyWork, ShiftLimits shiftLimits, OfficeShare officeShare) {
+
+    public RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>> staffingMinimums,
+                       boolean holidayOverridesWeekend, ElapsedRest elapsedRest, CalendarRest calendarRest,
+                       SundayRest sundayRest, Map<DayType, Integer> officeMinimums,
+                       Map<DayType, StandbyCoverage> standbyCoverage, Integer monthlyStandbyLimitMinutes,
+                       MonthlyWork monthlyWork, ShiftLimits shiftLimits) {
+        this(id, staffingMinimums, holidayOverridesWeekend, elapsedRest, calendarRest, sundayRest, officeMinimums,
+                standbyCoverage, monthlyStandbyLimitMinutes, monthlyWork, shiftLimits, null);
+    }
 
     public RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>> staffingMinimums,
                        boolean holidayOverridesWeekend, ElapsedRest elapsedRest, CalendarRest calendarRest,
@@ -67,6 +76,18 @@ public record RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>
         Objects.requireNonNull(elapsedRest);
         Objects.requireNonNull(calendarRest);
         Objects.requireNonNull(sundayRest);
+    }
+
+    public record OfficeShare(int targetPercent, int tolerancePoints) {
+        public OfficeShare {
+            if (targetPercent < 1 || targetPercent > 100 || tolerancePoints < 0 || tolerancePoints > targetPercent) {
+                throw new IllegalArgumentException("Invalid office target or tolerance");
+            }
+        }
+
+        public int minimumPercent() {
+            return targetPercent - tolerancePoints;
+        }
     }
 
     public record ShiftLimits(Integer maximumMinutes, Integer consecutiveRestMinimumMinutes) {

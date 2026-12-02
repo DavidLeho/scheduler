@@ -348,6 +348,14 @@ The calendar shows each employee's credited office hours and their rounded share
 
 **Source.** [Assignment](src/main/java/com/pufi/scheduler/Assignment.java) and [calendar summary](src/main/resources/static/calendar.js). The calendar browser test verifies the empty month, immediate changes, exclusion rules and reload.
 
+### BR-035 — Monthly office-hours requirement
+
+For each employee, the solver requires the office share of credited normal work to reach the profile target minus its allowed downside in percentage points. The same normal work minutes are used as in the calendar indicator. A month without credited work has no ratio requirement. The target breaks ties between plans with the same primary penalties and number of additions. Shares above the target are allowed. A blank target disables the rule.
+
+**Example.** A 60% target with 5 percentage points of tolerance requires at least 55%. A schedule with 55% can be saved, while 54% is infeasible. The solver can prefer 60% over 55% when both need the same number of shifts.
+
+**Source.** [OfficeShareRule](src/main/java/com/pufi/scheduler/pilot/OfficeShareRule.java). Solver tests cover the hard floor, the tie-break and months without work. The profile browser test verifies target and tolerance persistence.
+
 ## Unresolved product questions
 
 - The stored vacation allocation and selected-month balance do not establish an annual accounting policy. Carryover, cross-month deduction and approval requirements need a product decision.

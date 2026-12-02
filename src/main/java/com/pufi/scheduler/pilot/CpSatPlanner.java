@@ -12,7 +12,7 @@ public final class CpSatPlanner {
 
     private final List<SolverRule> rules = List.of(
             new StaffingRule(), new MonthlyStandbyRule(), new MonthlyWorkRule(),
-            new ElapsedRestRule(), new ShiftLimitsRule(), new CalendarRestRule(), new SundayRestRule()
+            new OfficeShareRule(), new ElapsedRestRule(), new ShiftLimitsRule(), new CalendarRestRule(), new SundayRestRule()
     );
 
     public Result solve(PlanningProblem problem, Duration timeLimit) {
