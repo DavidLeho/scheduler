@@ -12,10 +12,16 @@ final class MonthlyStandbyRule implements SolverRule {
 
         for (var employee : schedule.problem.employees()) {
             var minutes = LinearExpr.newBuilder();
-            schedule.choices().stream()
+            var choices = schedule.choices().stream()
                     .filter(choice -> choice.standby() && employee.id().equals(choice.placement().employeeId())
-                            && schedule.problem.month().equals(YearMonth.from(choice.date())))
-                    .forEach(choice -> minutes.addTerm(choice.selected(), choice.shift().standbyMinutes()));
+                            && schedule.problem.month().equals(YearMonth.from(choice.date()))).toList();
+            long fixedMinutes = 0;
+            for (var choice : choices) {
+                int duration = choice.shift().standbyMinutes();
+                minutes.addTerm(choice.selected(), duration);
+                if (schedule.problem.fixed().contains(choice.placement())) fixedMinutes += duration;
+            }
+            schedule.checkFixedLimit(CpSatPlanner.FixedLimitType.STANDBY_MINUTES, employee.id(), null, fixedMinutes, limit);
             schedule.model.addLessOrEqual(minutes, limit);
         }
     }

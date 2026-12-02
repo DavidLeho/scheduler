@@ -182,6 +182,9 @@ test('BR-028/029 plans for the selected team, preserves manual entries and repor
   await expect(dialog.getByRole('status')).toContainText('nincs megoldás');
   await expect(accept).toBeDisabled();
   expect(await assignments(request)).toEqual(saved);
+  await expect(dialog.getByRole('status')).toContainText(
+    `${worker.name} – ${code} műszak: 28 rögzített, a havi maximum 27.`,
+  );
 
   await management.open('profiles');
   await page.getByRole('button', { name: /Coverage/ }).filter({ hasText: teamName }).click();

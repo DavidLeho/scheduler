@@ -7,6 +7,7 @@ import java.time.YearMonth;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 final class ShiftLimitsRule implements SolverRule {
@@ -42,11 +43,15 @@ final class ShiftLimitsRule implements SolverRule {
         var byShift = schedule.choices().stream()
                 .filter(choice -> inMonth(schedule, choice) && choice.shift().kind().timed()
                         && limits.containsKey(choice.shift().code()))
-                .collect(Collectors.groupingBy(choice -> choice.shift().code(),
-                        Collectors.groupingBy(choice -> choice.placement().employeeId())));
-        byShift.forEach((code, employees) -> employees.values().forEach(choices ->
-                schedule.model.addLessOrEqual(LinearExpr.sum(choices.stream()
-                        .map(PlanningModel.Choice::selected).toArray(Literal[]::new)), limits.get(code))));
+                .collect(Collectors.groupingBy(choice -> choice.shift().code(), TreeMap::new,
+                        Collectors.groupingBy(choice -> choice.placement().employeeId(), TreeMap::new, Collectors.toList())));
+        byShift.forEach((code, employees) -> employees.forEach((employee, choices) -> {
+            int cap = limits.get(code);
+            long fixedCount = choices.stream().filter(choice -> schedule.problem.fixed().contains(choice.placement())).count();
+            schedule.checkFixedLimit(CpSatPlanner.FixedLimitType.SHIFT_COUNT, employee, code, fixedCount, cap);
+            schedule.model.addLessOrEqual(LinearExpr.sum(choices.stream()
+                    .map(PlanningModel.Choice::selected).toArray(Literal[]::new)), cap);
+        }));
     }
 
     private void limitTriplets(PlanningModel schedule, List<PlanningModel.Choice> work, Duration minimum) {

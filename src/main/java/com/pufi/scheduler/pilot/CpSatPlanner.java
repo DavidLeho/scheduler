@@ -40,7 +40,8 @@ public final class CpSatPlanner {
         CpSolverStatus status = solver.solve(schedule.model);
         if (status != CpSolverStatus.OPTIMAL && status != CpSolverStatus.FEASIBLE) {
             return new Result(status, List.of(), null,
-                    status == CpSolverStatus.INFEASIBLE ? schedule.staffingShortage() : null);
+                    status == CpSolverStatus.INFEASIBLE ? schedule.staffingShortage() : null,
+                    status == CpSolverStatus.INFEASIBLE ? schedule.fixedLimit() : null);
         }
 
         List<PlanningProblem.Placement> placements = schedule.choices().stream()
@@ -50,7 +51,7 @@ public final class CpSatPlanner {
                         .thenComparing(PlanningProblem.Placement::employeeId)
                         .thenComparing(PlanningProblem.Placement::shiftCode))
                 .toList();
-        return new Result(status, placements, minimizeAdditions ? null : solver.objectiveValue(), null);
+        return new Result(status, placements, minimizeAdditions ? null : solver.objectiveValue(), null, null);
     }
 
     public enum Coverage { DAY, NIGHT, OFFICE, STANDBY_DAY, STANDBY_NIGHT, SKILL, SKILL_DAY, SKILL_NIGHT }
@@ -61,6 +62,10 @@ public final class CpSatPlanner {
         }
     }
 
+    public enum FixedLimitType { SHIFT_COUNT, STANDBY_MINUTES }
+
+    public record FixedLimit(FixedLimitType type, String employeeId, String shiftCode, long used, int maximum) {}
+
     public record Result(CpSolverStatus status, List<PlanningProblem.Placement> placements, Double penalty,
-                         StaffingShortage staffingShortage) {}
+                         StaffingShortage staffingShortage, FixedLimit fixedLimit) {}
 }

@@ -1,5 +1,6 @@
 package com.pufi.scheduler.planning;
 
+import com.pufi.scheduler.pilot.CpSatPlanner.FixedLimitType;
 import com.pufi.scheduler.pilot.CpSatPlanner.StaffingShortage;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
@@ -44,7 +45,7 @@ public class SchedulePlanningController {
                 token = preview.token();
             }
             return ResponseEntity.ok(new TeamPreview(token, preview.status().name(),
-                    preview.snapshot().unchangedCount(), preview.suggestions(), shortageMessage(preview.staffingShortage())));
+                    preview.snapshot().unchangedCount(), preview.suggestions(), diagnosticMessage(preview)));
         } catch (IllegalArgumentException invalid) {
             return ResponseEntity.ok(new TeamPreview(null, "INVALID_CONFIGURATION", 0, List.of(), invalid.getMessage()));
         }
@@ -62,8 +63,26 @@ public class SchedulePlanningController {
                 : ResponseEntity.status(HttpStatus.CONFLICT).build();
     }
 
+    private static String diagnosticMessage(TeamSchedulePlanningService.Preview preview) {
+        if (preview.staffingShortage() != null) return shortageMessage(preview.staffingShortage());
+        var fixed = preview.fixedLimit();
+        if (fixed == null) return null;
+        var snapshot = preview.snapshot();
+        String employee = snapshot.employees().get(Long.valueOf(fixed.employeeId()));
+        if (fixed.type() == FixedLimitType.SHIFT_COUNT) {
+            String code = snapshot.shifts().get(Long.valueOf(fixed.shiftCode())).code();
+            return "%s – %s műszak: %d rögzített, a havi maximum %d."
+                    .formatted(employee, code, fixed.used(), fixed.maximum());
+        }
+        return "%s – rögzített készenlét: %s, a havi maximum %s."
+                .formatted(employee, durationText(fixed.used()), durationText(fixed.maximum()));
+    }
+
+    private static String durationText(long minutes) {
+        return minutes % 60 == 0 ? (minutes / 60) + " óra" : "%d óra %d perc".formatted(minutes / 60, minutes % 60);
+    }
+
     private static String shortageMessage(StaffingShortage shortage) {
-        if (shortage == null) return null;
         String coverage = switch (shortage.coverage()) {
             case DAY -> "nappali létszám";
             case NIGHT -> "éjszakai létszám";

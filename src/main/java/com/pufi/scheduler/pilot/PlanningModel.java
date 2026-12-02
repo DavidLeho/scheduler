@@ -31,6 +31,7 @@ final class PlanningModel {
     private long tieBreakerBound;
     private final Map<String, List<Choice>> fixedByEmployee;
     private CpSatPlanner.StaffingShortage staffingShortage;
+    private CpSatPlanner.FixedLimit fixedLimit;
 
     PlanningModel(PlanningProblem problem) {
         this.problem = problem;
@@ -93,6 +94,16 @@ final class PlanningModel {
         if (available < minimum) {
             staffingShortage = new CpSatPlanner.StaffingShortage(date, coverage, minimum, available, skill);
         }
+    }
+
+    void checkFixedLimit(CpSatPlanner.FixedLimitType type, String employeeId, String shiftCode, long used, int maximum) {
+        if (fixedLimit == null && used > maximum) {
+            fixedLimit = new CpSatPlanner.FixedLimit(type, employeeId, shiftCode, used, maximum);
+        }
+    }
+
+    CpSatPlanner.FixedLimit fixedLimit() {
+        return fixedLimit;
     }
 
     CpSatPlanner.StaffingShortage staffingShortage() {

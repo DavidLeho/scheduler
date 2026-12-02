@@ -428,6 +428,14 @@ In rest-day accounting mode, a profile can require a separate monthly minimum of
 
 **Source.** [RestDaysRule](src/main/java/com/pufi/scheduler/pilot/RestDaysRule.java). The solver acceptance tests cover leap-month boundaries and the browser suite covers profile persistence and an infeasible occupied month.
 
+### BR-045 — Explain fixed assignments exceeding a monthly cap
+
+When fixed assignments already exceed a monthly per-type count or standby-hour cap, the infeasible preview can identify the employee and show the recorded and permitted totals. Count violations also name the shift type. The check uses the planned month, and the preview leaves existing rows unchanged.
+
+**Example.** A worker with 28 fixed instances of a shift type and a cap of 27 sees both numbers beside the worker and shift type.
+
+**Source.** [MonthlyStandbyRule](src/main/java/com/pufi/scheduler/pilot/MonthlyStandbyRule.java), [ShiftLimitsRule](src/main/java/com/pufi/scheduler/pilot/ShiftLimitsRule.java) and [SchedulePlanningController](src/main/java/com/pufi/scheduler/planning/SchedulePlanningController.java). Solver and browser tests cover fixed rows, exact totals and blocked acceptance.
+
 ## Unresolved product questions
 
 - The stored vacation allocation and selected-month balance do not establish an annual accounting policy. Carryover, cross-month deduction and approval requirements need a product decision.

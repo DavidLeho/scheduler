@@ -565,6 +565,8 @@ class CpSatPlannerAcceptanceTests {
             var result = planner.solveForCalendar(problem, SOLVE_LIMIT, rest);
             if (standbyCap == 0) {
                 assertInfeasible(result);
+                assertEquals(new CpSatPlanner.FixedLimit(CpSatPlanner.FixedLimitType.SHIFT_COUNT, "E01", "ON", 1, 0),
+                        result.fixedLimit());
             } else {
                 assertFeasible(result);
                 assertEquals(Set.of(new Placement("E01", month.atDay(1), "DAY"),
@@ -703,6 +705,27 @@ class CpSatPlannerAcceptanceTests {
                 new RuleProfile.CalendarRest(off, 0, Set.of(), Set.of()),
                 new RuleProfile.SundayRest(off, 0, false, false), Map.of(), Map.of(), null, null, null,
                 null, null, null, Map.of(), days);
+    }
+
+    @Test
+    void explainsWhenFixedStandbyAloneExceedsTheMonthlyHoursCap() {
+        var on = new ShiftType("ON", ShiftType.Kind.STANDBY, LocalTime.of(8, 0), LocalTime.of(16, 0),
+                0, 0, 480, ShiftType.Location.NONE, Set.of());
+        var employee = new Employee("E01", Set.of("ON"), true);
+        var month = YearMonth.of(2028, 1);
+        var off = new RuleProfile.Policy(RuleProfile.Mode.OFF, 0);
+        var rest = new RuleProfile.CalendarRest(off, 0, Set.of(), Set.of());
+        var profile = new RuleProfile("fixed-standby", Map.of(), true,
+                new RuleProfile.ElapsedRest(off, 0, Set.of()), rest, new RuleProfile.SundayRest(off, 0, false, false),
+                Map.of(), Map.of(), 900);
+        var fixed = Set.of(new Placement("E01", month.atDay(1), "ON"),
+                new Placement("E01", month.atDay(2), "ON"),
+                new Placement("E01", month.atDay(1).minusDays(1), "ON"));
+        var result = planner.solveForCalendar(new PlanningProblem(month, ZoneId.of("Europe/Budapest"),
+                profile, List.of(employee), List.of(on), Set.of(), fixed), SOLVE_LIMIT, rest);
+        assertInfeasible(result);
+        assertEquals(new CpSatPlanner.FixedLimit(CpSatPlanner.FixedLimitType.STANDBY_MINUTES, "E01", null, 960, 900),
+                result.fixedLimit());
     }
 
     private PlanningProblem load(String profileName) throws IOException {
