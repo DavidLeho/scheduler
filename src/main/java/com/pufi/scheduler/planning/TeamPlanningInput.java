@@ -1,6 +1,8 @@
 package com.pufi.scheduler.planning;
 
 import com.pufi.scheduler.ShiftPlanningDetails;
+import com.pufi.scheduler.Skill;
+import java.util.List;
 import com.pufi.scheduler.pilot.RuleProfile;
 import com.pufi.scheduler.pilot.RuleProfile.CalendarRest;
 import com.pufi.scheduler.pilot.RuleProfile.DayType;
@@ -19,7 +21,7 @@ import java.util.stream.Collectors;
 final class TeamPlanningInput {
     private TeamPlanningInput() {}
 
-    static RuleProfile rules(TeamRuleProfile profile) {
+    static RuleProfile rules(TeamRuleProfile profile, List<Skill> skills) {
         PlanningRules settings = profile.getRules();
         Policy calendar = policy(settings.calendarRestMode(), settings.calendarRestWeight());
         Set<String> triggers = calendar.mode() == Mode.OFF ? Set.of() : profile.getRestTriggerShiftIds().stream()
@@ -49,12 +51,23 @@ final class TeamPlanningInput {
                         settings.officeTargetPercent(), value(settings.officeTolerancePoints())),
                 new RuleProfile.WorkloadBalance(value(settings.workBalanceHoursWeight()),
                         value(settings.workBalanceShiftWeight()), weekendBalance(settings),
-                        value(settings.standbyBalanceHoursWeight())), weeklyLimits(settings));
+                        value(settings.standbyBalanceHoursWeight())), weeklyLimits(settings), skillMinimums(profile, skills));
     }
 
     private static Map<String, Integer> monthlyShiftLimits(TeamRuleProfile profile) {
         var limits = profile.getMonthlyShiftLimits();
         return limits.keySet().stream().collect(Collectors.toUnmodifiableMap(String::valueOf, limits::get));
+    }
+
+    private static Map<String, RuleProfile.SkillMinimum> skillMinimums(TeamRuleProfile profile, List<Skill> skills) {
+        var minimums = profile.getSkillMinimums();
+        if (minimums.size() != skills.size()) {
+            throw new IllegalArgumentException("A profilban megadott egyik készség már nem létezik. Ellenőrizd a profil készségminimumait.");
+        }
+        return skills.stream().collect(Collectors.toUnmodifiableMap(Skill::getName, skill -> {
+            var setting = minimums.get(skill.getId());
+            return new RuleProfile.SkillMinimum(setting.daily(), setting.day(), setting.night());
+        }));
     }
 
     private static RuleProfile.WeeklyLimits weeklyLimits(PlanningRules settings) {

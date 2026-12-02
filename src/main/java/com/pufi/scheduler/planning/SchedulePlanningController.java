@@ -70,6 +70,9 @@ public class SchedulePlanningController {
             case OFFICE -> "irodai létszám";
             case STANDBY_DAY -> "nappali készenlét";
             case STANDBY_NIGHT -> "éjszakai készenlét";
+            case SKILL -> shortage.skill() + " készség (napi)";
+            case SKILL_DAY -> shortage.skill() + " készség (nappal)";
+            case SKILL_NIGHT -> shortage.skill() + " készség (éjjel)";
         };
         return "%s – %s: legalább %d fő szükséges, legfeljebb %d fő áll rendelkezésre."
                 .formatted(shortage.date(), coverage, shortage.minimum(), shortage.available());

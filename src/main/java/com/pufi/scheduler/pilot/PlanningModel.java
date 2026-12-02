@@ -83,7 +83,7 @@ final class PlanningModel {
     }
 
     void checkStaffingAvailability(LocalDate date, CpSatPlanner.Coverage coverage, int minimum,
-                                   Map<String, List<Choice>> choicesByEmployee) {
+                                   Map<String, List<Choice>> choicesByEmployee, String skill) {
         if (staffingShortage != null) return;
         // A count ignoring the other rules is an upper bound, so a shortage here is conclusive.
         int available = (int) choicesByEmployee.entrySet().stream().filter(entry -> entry.getValue().stream()
@@ -91,7 +91,7 @@ final class PlanningModel {
                         .noneMatch(fixed -> !fixed.placement().equals(candidate.placement()) && cannotCoexist(fixed, candidate))))
                 .count();
         if (available < minimum) {
-            staffingShortage = new CpSatPlanner.StaffingShortage(date, coverage, minimum, available);
+            staffingShortage = new CpSatPlanner.StaffingShortage(date, coverage, minimum, available, skill);
         }
     }
 

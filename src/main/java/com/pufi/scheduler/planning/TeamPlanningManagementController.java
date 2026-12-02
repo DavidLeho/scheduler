@@ -1,6 +1,8 @@
 package com.pufi.scheduler.planning;
 
 import com.pufi.scheduler.ShiftTypeRepository;
+import com.pufi.scheduler.SkillRepository;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -18,12 +20,14 @@ public class TeamPlanningManagementController {
     private final PlanningTeamRepository teams;
     private final TeamRuleProfileRepository profiles;
     private final ShiftTypeRepository shifts;
+    private final SkillRepository skills;
 
     public TeamPlanningManagementController(PlanningTeamRepository teams, TeamRuleProfileRepository profiles,
-                                            ShiftTypeRepository shifts) {
+                                            ShiftTypeRepository shifts, SkillRepository skills) {
         this.teams = teams;
         this.profiles = profiles;
         this.shifts = shifts;
+        this.skills = skills;
     }
 
     @PostMapping("/planning-teams")
@@ -47,6 +51,8 @@ public class TeamPlanningManagementController {
                               @RequestParam String name, @ModelAttribute PlanningRules rules, BindingResult binding,
                               @ModelAttribute MonthlyShiftLimitForm monthlyShiftLimits, BindingResult limitBinding,
                               @RequestParam(defaultValue = "false") boolean monthlyShiftLimitsSubmitted,
+                              @ModelAttribute SkillMinimumForm skillMinimums, BindingResult skillBinding,
+                              @RequestParam(defaultValue = "false") boolean skillMinimumsSubmitted,
                               @RequestParam(required = false) Set<Long> restTriggerShiftIds,
                               @RequestParam(required = false) Set<Long> weekdayStandbyShiftIds,
                               @RequestParam(required = false) Set<Long> weekendStandbyShiftIds,
@@ -81,7 +87,15 @@ public class TeamPlanningManagementController {
         if (limitBinding.hasErrors() || !validMonthlyShiftLimits(limits)) {
             return finish(year, month, redirect, "A havi műszakdarab-korlát érvényes műszaktípushoz tartozzon, és 0–31 közötti egész szám legyen.", false);
         }
+        var skillCoverage = skillBinding.hasErrors() ? Map.<Long, SkillCoverageSettings>of() : skillMinimums.configuredMinimums();
+        if (skillBinding.hasErrors() || skillCoverage.values().stream().anyMatch(setting -> !setting.isValid())
+                || skills.findAllById(skillCoverage.keySet()).size() != skillCoverage.size()) {
+            return finish(year, month, redirect, "A készségminimumhoz létező készség és 0–1000 közötti egész szám szükséges.", false);
+        }
         profile.update(cleaned, rules, triggers);
+        if (skillMinimumsSubmitted || skillMinimums.hasValues()) {
+            profile.configureSkillMinimums(skillCoverage);
+        }
         profile.configureStandby(weekdayStandby, weekendStandby, holidayStandby);
         if (monthlyShiftLimitsSubmitted || monthlyShiftLimits.limits() != null) {
             profile.configureMonthlyShiftLimits(limits);
@@ -102,6 +116,29 @@ public class TeamPlanningManagementController {
             if (limits == null) return Map.of();
             return limits.entrySet().stream().filter(entry -> entry.getValue() != null)
                     .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
+        }
+    }
+
+    public record SkillMinimumForm(Map<Long, Integer> dailySkills, Map<Long, Integer> daySkills,
+                                   Map<Long, Integer> nightSkills) {
+        boolean hasValues() {
+            return dailySkills != null || daySkills != null || nightSkills != null;
+        }
+
+        Map<Long, SkillCoverageSettings> configuredMinimums() {
+            var ids = new HashSet<Long>();
+            for (var values : java.util.Arrays.asList(dailySkills, daySkills, nightSkills)) {
+                if (values != null) ids.addAll(values.keySet());
+            }
+            return ids.stream().map(id -> Map.entry(id, new SkillCoverageSettings(
+                            minimum(dailySkills, id), minimum(daySkills, id), minimum(nightSkills, id))))
+                    .filter(entry -> entry.getValue().isEnabled())
+                    .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
+        }
+
+        private static int minimum(Map<Long, Integer> values, long id) {
+            Integer value = values == null ? null : values.get(id);
+            return value == null ? 0 : value;
         }
     }
 

@@ -8,6 +8,7 @@ import com.pufi.scheduler.EmployeeRepository;
 import com.pufi.scheduler.HolidayDefaults;
 import com.pufi.scheduler.ShiftType;
 import com.pufi.scheduler.ShiftTypeRepository;
+import com.pufi.scheduler.SkillRepository;
 import com.pufi.scheduler.SpecialDay;
 import com.pufi.scheduler.SpecialDayRepository;
 import com.pufi.scheduler.pilot.CpSatPlanner;
@@ -39,18 +40,20 @@ public class TeamSchedulePlanningService {
     private final ShiftTypeRepository shifts;
     private final AssignmentRepository assignments;
     private final SpecialDayRepository specialDays;
+    private final SkillRepository skills;
     private final ZoneId zone;
     private final CpSatPlanner planner = new CpSatPlanner();
 
     public TeamSchedulePlanningService(TeamRuleProfileRepository profiles, EmployeeRepository employees,
                                        ShiftTypeRepository shifts, AssignmentRepository assignments,
-                                       SpecialDayRepository specialDays,
+                                       SpecialDayRepository specialDays, SkillRepository skills,
                                        @Value("${scheduler.planning.zone:Europe/Budapest}") String zone) {
         this.profiles = profiles;
         this.employees = employees;
         this.shifts = shifts;
         this.assignments = assignments;
         this.specialDays = specialDays;
+        this.skills = skills;
         this.zone = ZoneId.of(zone);
     }
 
@@ -112,7 +115,7 @@ public class TeamSchedulePlanningService {
     }
 
     private Snapshot snapshot(YearMonth month, TeamRuleProfile profile, List<Employee> members) {
-        RuleProfile rules = TeamPlanningInput.rules(profile);
+        RuleProfile rules = TeamPlanningInput.rules(profile, skills.findAllById(profile.getSkillMinimums().keySet()));
         int context = Math.max(MandatoryRestRule.REST_DAYS, rules.calendarRest().policy().mode() == RuleProfile.Mode.OFF
                 ? 0 : rules.calendarRest().days());
         context = Math.max(context, rules.shiftLimits().contextDays());
@@ -175,7 +178,7 @@ public class TeamSchedulePlanningService {
 
         var solverMembers = members.stream().map(employee -> new PlanningProblem.Employee(employee.getId().toString(),
                 employee.getEligibleShiftIds().stream().map(String::valueOf).collect(Collectors.toUnmodifiableSet()),
-                employee.isStandbyEligible())).toList();
+                employee.isStandbyEligible(), rules.skillMinimums().isEmpty() ? Set.of() : Set.copyOf(employee.getSkills()))).toList();
         var placements = existing.stream().map(row -> new Placement(row.getEmployeeId().toString(),
                 LocalDate.parse(row.getDate()), row.getShiftTypeId().toString())).toList();
         Set<Placement> fixed = placements.stream().filter(row -> !row.date().isBefore(fixedFrom)

@@ -608,6 +608,42 @@ class CpSatPlannerAcceptanceTests {
                 new Placement("E02", month.atDay(3), "SHORT")), Set.copyOf(result.placements()));
     }
 
+    @Test
+    void skillMinimumCountsQualifiedNormalWorkersAcrossDailyAndPeriodRequirements() {
+        var day = new ShiftType("DAY", ShiftType.Kind.WORK, LocalTime.of(8, 0), LocalTime.of(16, 0),
+                0, 480, 0, ShiftType.Location.OFFICE, Set.of(ShiftType.Period.DAY));
+        var night = new ShiftType("NIGHT", ShiftType.Kind.WORK, LocalTime.of(16, 0), LocalTime.MIDNIGHT,
+                1, 480, 0, ShiftType.Location.OFFICE, Set.of(ShiftType.Period.NIGHT));
+        var on = new ShiftType("ON", ShiftType.Kind.STANDBY, LocalTime.MIDNIGHT, LocalTime.of(4, 0),
+                0, 0, 240, ShiftType.Location.NONE, Set.of(ShiftType.Period.NIGHT));
+        var off = new RuleProfile.Policy(RuleProfile.Mode.OFF, 0);
+        var rest = new RuleProfile.CalendarRest(off, 0, Set.of(), Set.of());
+        var profile = new RuleProfile("skills", Map.of(), true,
+                new RuleProfile.ElapsedRest(off, 0, Set.of()), rest, new RuleProfile.SundayRest(off, 0, false, false),
+                Map.of(), Map.of(), null, null, null, null, null, null,
+                Map.of("Support", new RuleProfile.SkillMinimum(2, 1, 1)));
+        var month = YearMonth.of(2027, 2);
+        var fixed = new Placement("E01", month.atDay(1), "DAY");
+        var dayEmployee = new Employee("E01", Set.of("DAY"), false, Set.of("Support"));
+        var nightEmployee = new Employee("E02", Set.of("NIGHT"), false, Set.of("Support"));
+        var standbyOnly = new Employee("E03", Set.of("ON", "NIGHT"), true, Set.of("Other"));
+        var qualifiedStandby = new Employee("E04", Set.of("ON"), true, Set.of("Support"));
+        var problem = new PlanningProblem(month, ZoneId.of("Europe/Budapest"), profile,
+                List.of(dayEmployee, nightEmployee, standbyOnly, qualifiedStandby), List.of(day, night, on),
+                Set.of(), Set.of(fixed));
+        var result = planner.solveForCalendar(problem, SOLVE_LIMIT, rest);
+        assertEquals(CpSolverStatus.OPTIMAL, result.status());
+        assertEquals(56, result.placements().size());
+        assertTrue(result.placements().contains(fixed));
+        assertEquals(28, result.placements().stream().filter(row -> row.employeeId().equals("E02")).count());
+        var shortage = planner.solveForCalendar(new PlanningProblem(month, problem.zone(), profile,
+                List.of(dayEmployee, standbyOnly, qualifiedStandby), problem.shiftTypes(), Set.of(), Set.of(fixed)),
+                SOLVE_LIMIT, rest);
+        assertInfeasible(shortage);
+        assertEquals(new CpSatPlanner.StaffingShortage(month.atDay(1), CpSatPlanner.Coverage.SKILL, 2, 1, "Support"),
+                shortage.staffingShortage());
+    }
+
     private PlanningProblem load(String profileName) throws IOException {
         PilotData data = read("noc-month.json", PilotData.class);
         return new PlanningProblem(data.month(), data.zone(), read(profileName, RuleProfile.class), data.employees(),

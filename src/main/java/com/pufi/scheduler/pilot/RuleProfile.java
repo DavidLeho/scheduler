@@ -10,7 +10,19 @@ public record RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>
                           boolean holidayOverridesWeekend, ElapsedRest elapsedRest, CalendarRest calendarRest,
                           SundayRest sundayRest, Map<DayType, Integer> officeMinimums,
                           Map<DayType, StandbyCoverage> standbyCoverage, Integer monthlyStandbyLimitMinutes,
-                          MonthlyWork monthlyWork, ShiftLimits shiftLimits, OfficeShare officeShare, WorkloadBalance workloadBalance, WeeklyLimits weeklyLimits) {
+                          MonthlyWork monthlyWork, ShiftLimits shiftLimits, OfficeShare officeShare, WorkloadBalance workloadBalance, WeeklyLimits weeklyLimits,
+                          Map<String, SkillMinimum> skillMinimums) {
+
+    public RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>> staffingMinimums,
+                       boolean holidayOverridesWeekend, ElapsedRest elapsedRest, CalendarRest calendarRest,
+                       SundayRest sundayRest, Map<DayType, Integer> officeMinimums,
+                       Map<DayType, StandbyCoverage> standbyCoverage, Integer monthlyStandbyLimitMinutes,
+                       MonthlyWork monthlyWork, ShiftLimits shiftLimits, OfficeShare officeShare,
+                       WorkloadBalance workloadBalance, WeeklyLimits weeklyLimits) {
+        this(id, staffingMinimums, holidayOverridesWeekend, elapsedRest, calendarRest, sundayRest, officeMinimums,
+                standbyCoverage, monthlyStandbyLimitMinutes, monthlyWork, shiftLimits, officeShare, workloadBalance,
+                weeklyLimits, Map.of());
+    }
 
     public RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>> staffingMinimums,
                        boolean holidayOverridesWeekend, ElapsedRest elapsedRest, CalendarRest calendarRest,
@@ -94,9 +106,16 @@ public record RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>
             throw new IllegalArgumentException("The monthly standby limit cannot be negative");
         }
         shiftLimits = shiftLimits == null ? new ShiftLimits(null, null) : shiftLimits;
+        skillMinimums = skillMinimums == null ? Map.of() : Map.copyOf(skillMinimums);
         Objects.requireNonNull(elapsedRest);
         Objects.requireNonNull(calendarRest);
         Objects.requireNonNull(sundayRest);
+    }
+
+    public record SkillMinimum(int daily, int day, int night) {
+        public SkillMinimum {
+            if (daily < 0 || day < 0 || night < 0) throw new IllegalArgumentException("Invalid skill staffing minimum");
+        }
     }
 
     public record WeeklyLimits(int months, Integer averageWorkMinutes, Integer minimumRestMinutes,

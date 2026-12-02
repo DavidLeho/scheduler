@@ -53,9 +53,13 @@ public final class CpSatPlanner {
         return new Result(status, placements, minimizeAdditions ? null : solver.objectiveValue(), null);
     }
 
-    public enum Coverage { DAY, NIGHT, OFFICE, STANDBY_DAY, STANDBY_NIGHT }
+    public enum Coverage { DAY, NIGHT, OFFICE, STANDBY_DAY, STANDBY_NIGHT, SKILL, SKILL_DAY, SKILL_NIGHT }
 
-    public record StaffingShortage(LocalDate date, Coverage coverage, int minimum, int available) {}
+    public record StaffingShortage(LocalDate date, Coverage coverage, int minimum, int available, String skill) {
+        public StaffingShortage(LocalDate date, Coverage coverage, int minimum, int available) {
+            this(date, coverage, minimum, available, null);
+        }
+    }
 
     public record Result(CpSolverStatus status, List<PlanningProblem.Placement> placements, Double penalty,
                          StaffingShortage staffingShortage) {}

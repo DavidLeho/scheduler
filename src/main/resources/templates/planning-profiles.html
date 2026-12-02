@@ -68,6 +68,21 @@
         <label><input type="checkbox" name="holidayOverridesWeekend" value="true" th:checked="${rules != null and rules.holidayOverridesWeekend()}">Ünnepnap élvez elsőbbséget hétvégén</label>
     </fieldset>
     <fieldset class="manage-editor-group">
+      <legend>Készséglefedettség</legend>
+      <input type="hidden" name="skillMinimumsSubmitted" value="true">
+      <p class="manage-editor-wide">Készségenként minimum naponta vagy napszakonként. Üres mező vagy nulla esetén a minimum kikapcsol.</p>
+      <fieldset class="manage-editor-group manage-editor-wide" th:each="skill : ${skillObjects}"
+                th:with="minimum=${profile == null ? null : profile.skillMinimums.get(skill.id)}">
+        <legend th:text="${skill.name}"></legend>
+        <label>Napi minimum<input type="number" min="0" max="1000" th:name="|dailySkills[${skill.id}]|"
+                                 th:value="${minimum != null and minimum.daily() > 0 ? minimum.daily() : null}"></label>
+        <label>Nappali minimum<input type="number" min="0" max="1000" th:name="|daySkills[${skill.id}]|"
+                                    th:value="${minimum != null and minimum.day() > 0 ? minimum.day() : null}"></label>
+        <label>Éjszakai minimum<input type="number" min="0" max="1000" th:name="|nightSkills[${skill.id}]|"
+                                     th:value="${minimum != null and minimum.night() > 0 ? minimum.night() : null}"></label>
+      </fieldset>
+    </fieldset>
+    <fieldset class="manage-editor-group">
       <legend>Irodai minimumlétszám (kötelező)</legend>
       <p class="manage-editor-wide">Az adott napon irodai munkára beosztott dolgozók száma. Az üres vagy nulla érték kikapcsolja a minimumot.</p>
       <label>Irodai minimum hétköznap<input type="number" name="weekdayOffice" min="0" max="1000" th:value="${rules == null ? null : rules.weekdayOffice()}"></label>

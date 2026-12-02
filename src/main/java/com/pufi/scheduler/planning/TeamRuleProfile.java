@@ -56,6 +56,11 @@ public class TeamRuleProfile {
     @Column(name = "maximum_count", nullable = false)
     private Map<Long, Integer> monthlyShiftLimits = new HashMap<>();
 
+    @ElementCollection
+    @CollectionTable(name = "team_rule_profile_skill_minimums", joinColumns = @JoinColumn(name = "profile_id"))
+    @MapKeyColumn(name = "skill_id")
+    private Map<Long, SkillCoverageSettings> skillMinimums = new HashMap<>();
+
     protected TeamRuleProfile() {}
 
     public TeamRuleProfile(PlanningTeam team) {
@@ -77,6 +82,13 @@ public class TeamRuleProfile {
         holidayStandbyShiftIds.clear();
         holidayStandbyShiftIds.addAll(holiday);
     }
+
+    public void configureSkillMinimums(Map<Long, SkillCoverageSettings> minimums) {
+        skillMinimums.keySet().retainAll(minimums.keySet());
+        skillMinimums.putAll(minimums);
+    }
+
+    public Map<Long, SkillCoverageSettings> getSkillMinimums() { return skillMinimums; }
 
     public void configureMonthlyShiftLimits(Map<Long, Integer> limits) {
         monthlyShiftLimits.keySet().retainAll(limits.keySet());

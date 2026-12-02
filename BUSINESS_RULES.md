@@ -404,6 +404,14 @@ The team profile can weight the difference between the highest and lowest standb
 
 **Source.** [WorkloadBalanceRule](src/main/java/com/pufi/scheduler/pilot/WorkloadBalanceRule.java). The solver acceptance test verifies balance by hours, eligibility, fixed work, exclusion of adjacent months and the number of additions. The browser test verifies the weight can be saved and cleared.
 
+### BR-042 — Daily and period skill coverage
+
+A team profile can require a number of people with a given catalog skill on every roster date, with separate day and night minima. Only normal work by an employee with the skill counts. Period requirements use the shift type's day and night coverage flags. An employee can cover multiple skills they hold, with each person counted once per skill and period. Existing qualifying rows count. Blank fields and zero deactivate the corresponding minimum.
+
+**Example.** A daily minimum of two for Support requires two distinct people with that skill. A separate night minimum of one additionally requires a Support-skilled worker in a normal shift flagged for night coverage.
+
+**Source.** [StaffingRule](src/main/java/com/pufi/scheduler/pilot/StaffingRule.java) and [TeamRuleProfile](src/main/java/com/pufi/scheduler/planning/TeamRuleProfile.java). Tests cover qualifying work, standby exclusion, fixed rows, infeasibility and profile persistence.
+
 ## Unresolved product questions
 
 - The stored vacation allocation and selected-month balance do not establish an annual accounting policy. Carryover, cross-month deduction and approval requirements need a product decision.

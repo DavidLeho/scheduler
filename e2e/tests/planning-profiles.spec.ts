@@ -45,6 +45,10 @@ test('saves and edits the rules of a team profile', async ({ management, page, t
   await newProfile.getByLabel('Készenlét megszakítja a heti pihenőt').check();
   await newProfile.getByRole('spinbutton', { name: `Havi maximum – ${shift}` }).fill('0');
   await newProfile.getByLabel('Készenléti órák súlya').fill('4');
+  const skill = newProfile.getByRole('group', { name: 'A', exact: true });
+  await skill.getByLabel('Napi minimum', { exact: true }).fill('2');
+  await skill.getByLabel('Nappali minimum', { exact: true }).fill('1');
+  await skill.getByLabel('Éjszakai minimum', { exact: true }).fill('3');
   const rest = newProfile.getByRole('group', { name: 'Pihenőnapok kijelölt műszakok után' });
   await rest.getByRole('combobox', { name: 'Mód' }).selectOption('PREFERRED');
   await rest.getByLabel('Pihenőnapok száma').fill('2');
@@ -87,6 +91,11 @@ test('saves and edits the rules of a team profile', async ({ management, page, t
   const standbyWeight = editor.getByLabel('Készenléti órák súlya');
   await expect(standbyWeight).toHaveValue('4');
   await standbyWeight.fill('');
+  const savedSkill = editor.getByRole('group', { name: 'A', exact: true });
+  await expect(savedSkill.getByLabel('Napi minimum', { exact: true })).toHaveValue('2');
+  await expect(savedSkill.getByLabel('Nappali minimum', { exact: true })).toHaveValue('1');
+  await expect(savedSkill.getByLabel('Éjszakai minimum', { exact: true })).toHaveValue('3');
+  await savedSkill.getByLabel('Napi minimum', { exact: true }).fill('');
   const savedRest = editor.getByRole('group', { name: 'Pihenőnapok kijelölt műszakok után' });
   await expect(savedRest.getByRole('combobox', { name: 'Mód' })).toHaveValue('PREFERRED');
   await expect(savedRest.getByLabel(shift, { exact: true })).toBeChecked();
@@ -99,6 +108,7 @@ test('saves and edits the rules of a team profile', async ({ management, page, t
   await expect(editor.getByLabel('Irodai minimum hétvégén')).toHaveValue('');
   await expect(monthlyCap).toHaveValue('');
   await expect(standbyWeight).toHaveValue('');
+  await expect(savedSkill.getByLabel('Napi minimum', { exact: true })).toHaveValue('');
 
   await management.open();
   const employeeButton = management.employee(employee.name);
