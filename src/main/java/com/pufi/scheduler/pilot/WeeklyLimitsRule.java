@@ -25,24 +25,29 @@ final class WeeklyLimitsRule implements SolverRule {
         var settings = schedule.problem.profile().weeklyLimits();
         if (settings == null) return;
 
-        LocalDate monthStart = schedule.problem.month().atDay(1);
-        LocalDate periodStart = schedule.problem.month().minusMonths(settings.months() - 1L).atDay(1);
-        LocalDate monthEnd = schedule.problem.month().plusMonths(1).atDay(1);
+        var month = schedule.problem.month();
+        var reference = settings.periodStart(month);
+        if (reference == null) return;
+        LocalDate monthStart = month.atDay(1);
+        LocalDate monthEnd = month.plusMonths(1).atDay(1);
+        LocalDate periodStart = reference.atDay(1);
+        LocalDate periodEnd = reference.plusMonths(settings.months()).atDay(1);
         var catalog = schedule.problem.shiftTypes().stream().collect(Collectors.toMap(ShiftType::code, Function.identity()));
         for (var employee : schedule.problem.employees()) {
             if (settings.averageWorkMinutes() != null) {
-                enforceWork(schedule, employee.id(), periodStart, monthStart, monthEnd, settings.averageWorkMinutes(), catalog);
+                enforceWork(schedule, employee.id(), periodStart, monthStart, monthEnd, periodEnd, settings.averageWorkMinutes(), catalog);
             }
             if (settings.checksRest()) {
-                enforceRest(schedule, employee.id(), periodStart, monthStart, monthEnd, settings, catalog);
+                enforceRest(schedule, employee.id(), periodStart, monthStart, monthEnd, periodEnd, settings, catalog);
             }
         }
     }
 
     private void enforceWork(PlanningModel schedule, String employeeId, LocalDate periodStart, LocalDate monthStart,
-                             LocalDate monthEnd, int averageMinutes, Map<String, ShiftType> catalog) {
-        long prior = schedule.problem.history().stream().filter(row -> row.employeeId().equals(employeeId)
-                        && !row.date().isBefore(periodStart) && row.date().isBefore(monthStart))
+                             LocalDate monthEnd, LocalDate periodEnd, int averageMinutes, Map<String, ShiftType> catalog) {
+        long fixedOtherMonths = schedule.problem.history().stream().filter(row -> row.employeeId().equals(employeeId)
+                        && !row.date().isBefore(periodStart) && row.date().isBefore(periodEnd)
+                        && (row.date().isBefore(monthStart) || !row.date().isBefore(monthEnd)))
                 .map(row -> catalog.get(row.shiftCode())).filter(shift -> shift.kind() == ShiftType.Kind.WORK)
                 .mapToLong(ShiftType::creditedMinutes).sum();
         var workload = LinearExpr.newBuilder();
@@ -51,11 +56,12 @@ final class WeeklyLimitsRule implements SolverRule {
                 .forEach(choice -> workload.addTerm(choice.selected(), 7L * choice.shift().creditedMinutes()));
         // Compare exactly with the average over calendar days, including partial weeks.
         schedule.model.addLessOrEqual(workload,
-                averageMinutes * ChronoUnit.DAYS.between(periodStart, monthEnd) - prior * 7);
+                averageMinutes * ChronoUnit.DAYS.between(periodStart, periodEnd) - fixedOtherMonths * 7);
     }
 
     private void enforceRest(PlanningModel schedule, String employeeId, LocalDate periodStart, LocalDate monthStart,
-                             LocalDate monthEnd, RuleProfile.WeeklyLimits settings, Map<String, ShiftType> catalog) {
+                             LocalDate monthEnd, LocalDate periodEnd, RuleProfile.WeeklyLimits settings,
+                             Map<String, ShiftType> catalog) {
         var zone = schedule.problem.zone();
         var known = new HashSet<>(schedule.problem.history());
         known.addAll(schedule.problem.fixed());
@@ -74,10 +80,11 @@ final class WeeklyLimitsRule implements SolverRule {
         var average = LinearExpr.newBuilder();
         int completeWeeks = 0;
         for (LocalDate start = periodStart.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
-             start.isBefore(monthEnd); start = start.plusWeeks(1)) {
+             start.isBefore(periodEnd); start = start.plusWeeks(1)) {
             LocalDate end = start.plusWeeks(1);
-            boolean averageWeek = settings.averageRestMinutes() != null && !start.isBefore(periodStart) && !end.isAfter(monthEnd);
-            int minimum = settings.minimumRestMinutes() != null && end.isAfter(monthStart) ? settings.minimumRestMinutes() : 0;
+            boolean averageWeek = settings.averageRestMinutes() != null && !start.isBefore(periodStart) && !end.isAfter(periodEnd);
+            boolean touchesPlannedMonth = start.isBefore(monthEnd) && end.isAfter(monthStart);
+            int minimum = settings.minimumRestMinutes() != null && touchesPlannedMonth ? settings.minimumRestMinutes() : 0;
             if (minimum == 0 && !averageWeek) continue;
 
             Instant from = start.atStartOfDay(zone).toInstant();

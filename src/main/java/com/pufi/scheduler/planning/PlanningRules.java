@@ -3,6 +3,8 @@ package com.pufi.scheduler.planning;
 import jakarta.persistence.Embeddable;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import java.time.YearMonth;
+import java.time.format.DateTimeParseException;
 
 @Embeddable
 public record PlanningRules(Integer weekdayDay, Integer weekdayNight, Integer weekendDay, Integer weekendNight,
@@ -26,7 +28,7 @@ public record PlanningRules(Integer weekdayDay, Integer weekdayNight, Integer we
                             Integer weekendBalanceShiftWeight,
                             Integer weeklyReferenceMonths, Integer averageWeeklyWorkHours,
                             Integer minimumWeeklyRestHours, Integer averageWeeklyRestHours,
-                            Boolean standbyInterruptsWeeklyRest) {
+                            Boolean standbyInterruptsWeeklyRest, String weeklyReferenceStart) {
     public enum Mode { OFF, REQUIRED, PREFERRED }
 
     public PlanningRules {
@@ -35,6 +37,7 @@ public record PlanningRules(Integer weekdayDay, Integer weekdayNight, Integer we
         standbyPreventsSundayRest = Boolean.TRUE.equals(standbyPreventsSundayRest);
         vacationCountsAsSundayRest = Boolean.TRUE.equals(vacationCountsAsSundayRest);
         standbyInterruptsWeeklyRest = Boolean.TRUE.equals(standbyInterruptsWeeklyRest);
+        if (weeklyReferenceStart != null && weeklyReferenceStart.isBlank()) weeklyReferenceStart = null;
     }
 
     public boolean isValid() {
@@ -60,11 +63,22 @@ public record PlanningRules(Integer weekdayDay, Integer weekdayNight, Integer we
                 && (weeklyReferenceMonths == null || weeklyReferenceMonths >= 1 && weeklyReferenceMonths <= 12)
                 && within(averageWeeklyWorkHours, 168) && within(minimumWeeklyRestHours, 168)
                 && within(averageWeeklyRestHours, 168)
-                && (weeklyReferenceMonths != null || !positive(averageWeeklyWorkHours)
-                        && !positive(minimumWeeklyRestHours) && !positive(averageWeeklyRestHours))
+                && (weeklyReferenceStart == null || weeklyAnchor() != null)
+                && (!positive(averageWeeklyWorkHours) && !positive(minimumWeeklyRestHours) && !positive(averageWeeklyRestHours)
+                        || weeklyReferenceMonths != null && weeklyAnchor() != null)
                 && within(elapsedRestMinutes, 1440)
                 && validPolicy(calendarRestMode, calendarRestDays, 31, calendarRestWeight)
                 && validPolicy(sundayRestMode, sundayRestMinimum, 5, sundayRestWeight);
+    }
+
+    YearMonth weeklyAnchor() {
+        if (weeklyReferenceStart == null) return null;
+        try {
+            YearMonth month = YearMonth.parse(weeklyReferenceStart);
+            return month.getYear() > 0 && month.getYear() <= 9999 ? month : null;
+        } catch (DateTimeParseException invalid) {
+            return null;
+        }
     }
 
     private static boolean positive(Integer value) {

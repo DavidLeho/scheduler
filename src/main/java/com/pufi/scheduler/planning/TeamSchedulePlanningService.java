@@ -119,11 +119,15 @@ public class TeamSchedulePlanningService {
         var weekly = rules.weeklyLimits();
         LocalDate fixedFrom = month.atDay(1).minusDays(context);
         LocalDate fixedThrough = month.atEndOfMonth().plusDays(context);
-        int loadAfter = weekly != null && weekly.checksRest() ? Math.max(context, 7) : context;
+        var reference = weekly == null ? null : weekly.periodStart(month);
+        int loadAfter = reference != null && weekly.checksRest() ? Math.max(context, 7) : context;
+        LocalDate loadUntil = month.atEndOfMonth().plusDays(loadAfter + 1L);
         var weekend = rules.workloadBalance().weekend();
         LocalDate historyFrom = weekend == null ? month.atDay(1) : month.minusMonths(weekend.months() - 1L).atDay(1);
-        if (weekly != null) {
-            LocalDate weeklyFrom = month.minusMonths(weekly.months() - 1L).atDay(1);
+        if (reference != null) {
+            LocalDate weeklyFrom = reference.atDay(1);
+            LocalDate weeklyUntil = reference.plusMonths(weekly.months()).atDay(1);
+            if (weeklyUntil.isAfter(loadUntil)) loadUntil = weeklyUntil;
             // Load a prior roster date for overnight work at the first week's boundary.
             if (weekly.checksRest()) {
                 weeklyFrom = weeklyFrom.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
@@ -132,7 +136,7 @@ public class TeamSchedulePlanningService {
             if (weeklyFrom.isBefore(historyFrom)) historyFrom = weeklyFrom;
         }
         LocalDate loadFrom = historyFrom.isBefore(fixedFrom) ? historyFrom : fixedFrom;
-        List<String> contextDates = loadFrom.datesUntil(month.atEndOfMonth().plusDays(loadAfter + 1L))
+        List<String> contextDates = loadFrom.datesUntil(loadUntil)
                 .map(LocalDate::toString).toList();
         Map<Long, String> memberNames = members.stream().collect(Collectors.toUnmodifiableMap(Employee::getId, Employee::getName));
         var existing = assignments.findByAssignmentDateIn(contextDates).stream()

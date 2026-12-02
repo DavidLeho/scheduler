@@ -493,6 +493,28 @@ class CpSatPlannerAcceptanceTests {
         assertInfeasible(planner.solveForCalendar(problem, SOLVE_LIMIT, average.calendarRest()));
     }
 
+    @Test
+    void anchoredWeeklyWindowIncludesLaterMonthsAndStartsANewPeriodOnSchedule() {
+        var anchor = YearMonth.of(2028, 1);
+        var limits = new RuleProfile.WeeklyLimits(2, 112, null, null, false, anchor);
+        assertEquals(null, limits.periodStart(YearMonth.of(2027, 12)));
+        assertEquals(anchor, limits.periodStart(YearMonth.of(2028, 2)));
+        assertEquals(YearMonth.of(2028, 3), limits.periodStart(YearMonth.of(2028, 3)));
+        var work = new ShiftType("WORK", ShiftType.Kind.WORK, LocalTime.of(8, 0), LocalTime.of(16, 0),
+                0, 480, 0, ShiftType.Location.OFFICE, Set.of());
+        var member = new Employee("E01", Set.of("WORK"), false);
+        var profile = weeklyProfile(limits);
+        var fixed = Set.of(new Placement("E01", anchor.atDay(3), "WORK"));
+        var outside = new Placement("E01", LocalDate.of(2027, 12, 31), "WORK");
+        var later = new Placement("E01", LocalDate.of(2028, 2, 1), "WORK");
+        var boundary = new PlanningProblem(anchor, ZoneId.of("Europe/Budapest"), profile,
+                List.of(member), List.of(work), Set.of(), Set.of(), fixed, Set.of(outside, later));
+        assertFeasible(planner.solveForCalendar(boundary, SOLVE_LIMIT, profile.calendarRest()));
+        var excess = new PlanningProblem(anchor, boundary.zone(), profile, boundary.employees(), boundary.shiftTypes(),
+                Set.of(), Set.of(), fixed, Set.of(outside, later, new Placement("E01", LocalDate.of(2028, 2, 2), "WORK")));
+        assertInfeasible(planner.solveForCalendar(excess, SOLVE_LIMIT, profile.calendarRest()));
+    }
+
     private static RuleProfile weeklyProfile(RuleProfile.WeeklyLimits weekly) {
         var off = new RuleProfile.Policy(RuleProfile.Mode.OFF, 0);
         return new RuleProfile("weekly", Map.of(), true, new RuleProfile.ElapsedRest(off, 0, Set.of()),

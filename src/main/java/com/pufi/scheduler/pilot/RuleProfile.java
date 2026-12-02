@@ -1,5 +1,7 @@
 package com.pufi.scheduler.pilot;
 
+import java.time.YearMonth;
+import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -98,7 +100,17 @@ public record RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>
     }
 
     public record WeeklyLimits(int months, Integer averageWorkMinutes, Integer minimumRestMinutes,
-                               Integer averageRestMinutes, boolean standbyInterruptsRest) {
+                               Integer averageRestMinutes, boolean standbyInterruptsRest, YearMonth anchor) {
+        public WeeklyLimits(int months, Integer averageWorkMinutes, Integer minimumRestMinutes,
+                            Integer averageRestMinutes, boolean standbyInterruptsRest) {
+            this(months, averageWorkMinutes, minimumRestMinutes, averageRestMinutes, standbyInterruptsRest, null);
+        }
+
+        public YearMonth periodStart(YearMonth month) {
+            if (anchor == null) return month.minusMonths(months - 1L);
+            long offset = ChronoUnit.MONTHS.between(anchor, month);
+            return offset < 0 ? null : anchor.plusMonths(offset / months * months);
+        }
         public WeeklyLimits {
             if (months < 1 || months > 12 || !validWeeklyMinutes(averageWorkMinutes)
                     || !validWeeklyMinutes(minimumRestMinutes) || !validWeeklyMinutes(averageRestMinutes)) {

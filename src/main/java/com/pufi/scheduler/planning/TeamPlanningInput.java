@@ -56,7 +56,8 @@ final class TeamPlanningInput {
         Integer minimumRest = positiveMinutes(settings.minimumWeeklyRestHours());
         Integer averageRest = positiveMinutes(settings.averageWeeklyRestHours());
         return work == null && minimumRest == null && averageRest == null ? null : new RuleProfile.WeeklyLimits(
-                settings.weeklyReferenceMonths(), work, minimumRest, averageRest, settings.standbyInterruptsWeeklyRest());
+                settings.weeklyReferenceMonths(), work, minimumRest, averageRest, settings.standbyInterruptsWeeklyRest(),
+                settings.weeklyAnchor());
     }
 
     private static Integer positiveMinutes(Integer hours) {

@@ -140,6 +140,8 @@
     </fieldset>
     <fieldset class="manage-editor-group">
       <legend>Heti munkaidő és egybefüggő pihenő</legend>
+      <label>Elszámolási időszak kezdőhónapja<input type="month" name="weeklyReferenceStart"
+                                              th:value="${rules == null ? null : rules.weeklyReferenceStart()}"></label>
       <label>Heti átlagolási időszak hónapokban<input type="number" name="weeklyReferenceMonths" min="1" max="12"
                                                th:value="${rules == null ? null : rules.weeklyReferenceMonths()}"></label>
       <label>Átlagos heti munkaidő maximuma órában<input type="number" name="averageWeeklyWorkHours" min="0" max="168"
@@ -150,7 +152,7 @@
                                                  th:value="${rules == null ? null : rules.averageWeeklyRestHours()}"></label>
       <label><input type="checkbox" name="standbyInterruptsWeeklyRest" value="true"
                     th:checked="${rules != null and rules.standbyInterruptsWeeklyRest()}">Készenlét megszakítja a heti pihenőt</label>
-      <p class="manage-editor-wide">Az időszak a tervezett hónappal zárul. Üres vagy nulla határérték kikapcsolja az adott szabályt.</p>
+      <p class="manage-editor-wide">A kezdőhónaptól azonos hosszúságú időszakok követik egymást. Üres vagy nulla határérték kikapcsolja az adott szabályt.</p>
     </fieldset>
     <fieldset class="manage-editor-group">
       <legend>Pihenőnapok kijelölt műszakok után</legend>
