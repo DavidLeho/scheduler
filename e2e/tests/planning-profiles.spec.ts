@@ -17,6 +17,9 @@ test('saves and edits the rules of a team profile', async ({ management, page, t
   await newProfile.getByRole('combobox', { name: 'Csapat', exact: true }).selectOption({ label: teamName });
   await newProfile.getByLabel('Profilnév').fill(profileName);
   await newProfile.getByLabel('Hétköznap nappal').fill('2');
+  await newProfile.getByLabel('Irodai minimum hétköznap').fill('2');
+  await newProfile.getByLabel('Irodai minimum hétvégén').fill('1');
+  await newProfile.getByLabel('Irodai minimum ünnepnapon').fill('0');
   const rest = newProfile.getByRole('group', { name: 'Pihenőnapok kijelölt műszakok után' });
   await rest.getByRole('combobox', { name: 'Mód' }).selectOption('PREFERRED');
   await rest.getByLabel('Pihenőnapok száma').fill('2');
@@ -27,14 +30,19 @@ test('saves and edits the rules of a team profile', async ({ management, page, t
   const profile = page.getByRole('button', { name: new RegExp(profileName) });
   await profile.click();
   const editor = page.locator(`#${await profile.getAttribute('aria-controls')}`);
+  await expect(editor.getByLabel('Irodai minimum hétköznap')).toHaveValue('2');
+  await expect(editor.getByLabel('Irodai minimum hétvégén')).toHaveValue('1');
+  await expect(editor.getByLabel('Irodai minimum ünnepnapon')).toHaveValue('0');
   const savedRest = editor.getByRole('group', { name: 'Pihenőnapok kijelölt műszakok után' });
   await expect(savedRest.getByRole('combobox', { name: 'Mód' })).toHaveValue('PREFERRED');
   await expect(savedRest.getByLabel(shift, { exact: true })).toBeChecked();
   await expect(savedRest.getByLabel('Preferencia súlya')).toHaveValue('5');
   await editor.getByLabel('Hétköznap nappal').fill('3');
+  await editor.getByLabel('Irodai minimum hétvégén').fill('');
   await editor.getByRole('button', { name: 'Mentés' }).click();
   await profile.click();
   await expect(editor.getByLabel('Hétköznap nappal')).toHaveValue('3');
+  await expect(editor.getByLabel('Irodai minimum hétvégén')).toHaveValue('');
 
   await management.open();
   const employeeButton = management.employee(employee.name);

@@ -296,6 +296,16 @@ A preview lists additions and counts unchanged assignments. Discard performs no 
 
 **Automated coverage.** [Planning E2E](e2e/tests/schedule-planning.spec.ts) exercises team and profile selection, preservation, discard, stale acceptance, successful acceptance, and infeasible staffing. [Solver acceptance tests](planning-pilot/src/test/java/com/pufi/scheduler/pilot/CpSatPlannerAcceptanceTests.java) exercise rule policies and boundary conditions on synthetic rosters.
 
+### BR-029 — Minimum daily office staffing
+
+A team profile can require a different minimum number of employees working in the office on weekdays, weekends and holidays. The rule uses the same calendar classification and holiday precedence as general staffing. An empty field or zero disables the minimum for that day type. The rule counts distinct employees assigned to normal office work on that roster date, including qualifying fixed assignments. Home office, standby, vacation and unavailability do not count. An office assignment can also contribute to the general day or night minimum when the shift type is configured to do so.
+
+**Example.** With a weekday general day minimum of one and an office minimum of two, a home-office assignment can satisfy the general minimum. The roster still needs two employees assigned to office work. If only one employee is eligible for office work, the profile is infeasible.
+
+**Source.** [StaffingRule](src/main/java/com/pufi/scheduler/pilot/StaffingRule.java), [TeamPlanningInput](src/main/java/com/pufi/scheduler/planning/TeamPlanningInput.java) and [PlanningRules](src/main/java/com/pufi/scheduler/planning/PlanningRules.java).
+
+**Automated coverage.** [Solver acceptance tests](planning-pilot/src/test/java/com/pufi/scheduler/pilot/CpSatPlannerAcceptanceTests.java) distinguish general and office staffing, verify fixed office work and exercise weekend, holiday and working-day classification. [Profile E2E](e2e/tests/planning-profiles.spec.ts) verifies saved settings and clearing a field. [Planning E2E](e2e/tests/schedule-planning.spec.ts) verifies rejection when the available workers cannot meet the office minimum.
+
 ## Unresolved product questions
 
 - The stored vacation allocation and selected-month balance do not establish an annual accounting policy. Carryover, cross-month deduction and approval requirements need a product decision.

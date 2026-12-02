@@ -72,7 +72,7 @@ test('BR-026 accepts the preview and displays the saved assignments', async ({ c
 });
 
 
-test('BR-028 plans for the selected team and keeps manual entries on discard and acceptance', async ({
+test('BR-028/029 plans for the selected team, preserves manual entries and reports infeasible office staffing', async ({
   calendar, management, page, request, testData,
 }) => {
   const teamName = `E2E Team ${randomUUID()}`;
@@ -158,7 +158,7 @@ test('BR-028 plans for the selected team and keeps manual entries on discard and
   await management.open('profiles');
   await page.getByRole('button', { name: /Coverage/ }).filter({ hasText: teamName }).click();
   const selectedProfile = page.locator('.manage-workspace-editor:visible');
-  await selectedProfile.getByLabel('Hétköznap nappal').fill('2');
+  await selectedProfile.getByLabel('Irodai minimum hétköznap').fill('2');
   await selectedProfile.getByRole('button', { name: 'Mentés' }).click();
   await calendar.open(2034, 2);
   await open();

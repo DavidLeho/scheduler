@@ -12,7 +12,8 @@ public record PlanningRules(Integer weekdayDay, Integer weekdayNight, Integer we
                             Integer calendarRestWeight, Boolean calendarRestBlocksStandby,
                             @Enumerated(EnumType.STRING) Mode sundayRestMode, Integer sundayRestMinimum,
                             Integer sundayRestWeight, Boolean standbyPreventsSundayRest,
-                            Boolean vacationCountsAsSundayRest) {
+                            Boolean vacationCountsAsSundayRest,
+                            Integer weekdayOffice, Integer weekendOffice, Integer holidayOffice) {
     public enum Mode { OFF, REQUIRED, PREFERRED }
 
     public PlanningRules {
@@ -26,6 +27,7 @@ public record PlanningRules(Integer weekdayDay, Integer weekdayNight, Integer we
         return within(weekdayDay, 1000) && within(weekdayNight, 1000)
                 && within(weekendDay, 1000) && within(weekendNight, 1000)
                 && within(holidayDay, 1000) && within(holidayNight, 1000)
+                && within(weekdayOffice, 1000) && within(weekendOffice, 1000) && within(holidayOffice, 1000)
                 && within(elapsedRestMinutes, 1440)
                 && validPolicy(calendarRestMode, calendarRestDays, 31, calendarRestWeight)
                 && validPolicy(sundayRestMode, sundayRestMinimum, 5, sundayRestWeight);

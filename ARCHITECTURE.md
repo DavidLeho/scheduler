@@ -221,7 +221,7 @@ The project has no application-level authentication, authorization or configured
 ## Team planning configuration
 
 - `PlanningTeam` groups employees for automatic planning. Membership is optional for existing employees.
-- `TeamRuleProfile` belongs to one team. Its embedded `PlanningRules` store staffing minimums, elapsed rest, after-shift rest and Sunday rest. After-shift and Sunday rules can be disabled, required or weighted preferences.
+- `TeamRuleProfile` belongs to one team. Its embedded `PlanningRules` store general day/night and daily office staffing minimums, elapsed rest, after-shift rest and Sunday rest. After-shift and Sunday rules can be disabled, required or weighted preferences.
 - An employee's selected shift IDs and standby eligibility are separate from their skills. They do not change manual assignment permissions.
 - Hibernate adds the team, profile and shift ID collection tables plus nullable employee planning fields. Existing employees remain unassigned to a planning team until configured.
 - The management page uses `GET /manage?section=profiles` and form posts to `/planning-teams` and `/planning-profiles`. Employee forms persist membership and eligibility through the existing endpoints.

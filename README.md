@@ -81,7 +81,7 @@ Use **Excel export** on the management page or open [the export endpoint](http:/
 
 ## Automatic team planning
 
-1. Open **Tervezési adatok → Szabályprofilok** to create a team and save its staffing and rest settings.
+1. Open **Tervezési adatok → Szabályprofilok** to create a team and save its staffing and rest settings. The profile includes daily office minimums for weekdays, weekends and holidays.
 2. In **Műszaktípusok**, configure times, credited work or standby hours, and staffing contribution for the shift types the team will use. In **Dolgozók**, assign each team member and select their eligible types.
 3. Open the desired month and choose **Automatikus beosztás**. Select the team and its profile, then create the preview. Review the proposed additions and the count of existing assignments. Accept to save or discard to close.
 
@@ -91,7 +91,7 @@ The app uses the OR-Tools CP-SAT engine for team profiles. Maven downloads its J
 
 - The default project configuration has no application login or authorization and enables the database console. Treat it as local development configuration.
 - The calendar fetches all assignments and matches them to visible cells in the browser.
-- Team-based automatic planning supports minimum day and night staffing, elapsed rest, after-shift rest, and free Sundays. Skills coverage and workload balancing are pending. The initial demonstration remains available in the team selector.
+- Team-based automatic planning supports minimum day, night and office staffing, elapsed rest, after-shift rest, and free Sundays. Skills coverage, workload balancing and monthly office-hour ratios are pending. The initial demonstration remains available in the team selector.
 - Vacation remaining is a selected-month calculation against a stored base. A cumulative annual vacation ledger is absent.
 - Shift metadata is read from the current shift type, so catalog edits can alter historical display and totals.
 - The workbook is an export of four record sets. There is no import workflow or special-day worksheet.

@@ -34,7 +34,10 @@ final class TeamPlanningInput {
                         settings.calendarRestBlocksStandby() ? Set.of(Kind.WORK, Kind.STANDBY) : Set.of(Kind.WORK)),
                 new RuleProfile.SundayRest(policy(settings.sundayRestMode(), settings.sundayRestWeight()),
                         value(settings.sundayRestMinimum()), settings.standbyPreventsSundayRest(),
-                        settings.vacationCountsAsSundayRest()));
+                        settings.vacationCountsAsSundayRest()),
+                Map.of(DayType.WEEKDAY, value(settings.weekdayOffice()),
+                        DayType.WEEKEND, value(settings.weekendOffice()),
+                        DayType.HOLIDAY, value(settings.holidayOffice())));
     }
 
     static ShiftType shift(com.pufi.scheduler.ShiftType source) {

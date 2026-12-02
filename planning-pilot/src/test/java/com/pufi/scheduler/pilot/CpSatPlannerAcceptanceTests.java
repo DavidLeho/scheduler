@@ -187,6 +187,72 @@ class CpSatPlannerAcceptanceTests {
         assertEquals(List.of(thirdDay), result.placements());
     }
 
+    @Test
+    void homeAndStandbyCoverageCannotSatisfyAnOfficeMinimum() {
+        var weekday = RuleProfile.DayType.WEEKDAY;
+        var home = new ShiftType("HOME", ShiftType.Kind.WORK, LocalTime.of(8, 0), LocalTime.of(16, 0),
+                0, 480, 0, ShiftType.Location.HOME, Set.of(ShiftType.Period.DAY));
+        var standby = new ShiftType("ON", ShiftType.Kind.STANDBY, LocalTime.of(16, 0), LocalTime.of(20, 0),
+                0, 0, 240, ShiftType.Location.OFFICE, Set.of(ShiftType.Period.DAY));
+        var employee = new Employee("E01", Set.of("HOME", "ON"), true);
+
+        for (int officeMinimum : List.of(0, 1)) {
+            var profile = staffingProfile(Map.of(weekday, Map.of(ShiftType.Period.DAY, 1)),
+                    Map.of(weekday, officeMinimum), true);
+            var problem = new PlanningProblem(YearMonth.of(2027, 2), ZoneId.of("Europe/Budapest"), profile,
+                    List.of(employee), List.of(home, standby), Set.of(), Set.of());
+            var result = planner.solve(problem, SOLVE_LIMIT);
+            if (officeMinimum == 0) {
+                assertFeasible(result);
+                assertTrue(coverage(problem, result.placements(), date(1), ShiftType.Period.DAY) >= 1);
+            } else {
+                assertInfeasible(result);
+            }
+        }
+    }
+
+    @Test
+    void officeMinimumUsesTheConfiguredDayTypeAndCountsExistingOfficeWork() {
+        var office = new ShiftType("OFFICE", ShiftType.Kind.WORK, LocalTime.of(8, 0), LocalTime.of(16, 0),
+                0, 480, 0, ShiftType.Location.OFFICE, Set.of());
+        var workers = List.of(new Employee("E01", Set.of("OFFICE"), false),
+                new Employee("E02", Set.of("OFFICE"), false));
+        var holiday = date(7);
+        var workingSaturday = date(6);
+        var fixed = new Placement("E01", date(1), "OFFICE");
+        var manualRestOff = new RuleProfile.CalendarRest(new RuleProfile.Policy(RuleProfile.Mode.OFF, 0),
+                0, Set.of(), Set.of());
+
+        for (boolean preferHoliday : List.of(true, false)) {
+            var profile = staffingProfile(Map.of(), Map.of(
+                    RuleProfile.DayType.WEEKDAY, 2,
+                    RuleProfile.DayType.WEEKEND, 1,
+                    RuleProfile.DayType.HOLIDAY, 0), preferHoliday);
+            var problem = new PlanningProblem(YearMonth.of(2027, 2), ZoneId.of("Europe/Budapest"), profile,
+                    workers, List.of(office), Set.of(holiday), Set.of(workingSaturday), Set.of(fixed));
+            var result = planner.solveForCalendar(problem, SOLVE_LIMIT, manualRestOff);
+            assertEquals(CpSolverStatus.OPTIMAL, result.status());
+            assertTrue(result.placements().contains(fixed));
+            assertEquals(2, officeCount(result.placements(), date(1)));
+            assertEquals(2, officeCount(result.placements(), workingSaturday));
+            assertEquals(1, officeCount(result.placements(), date(13)));
+            assertEquals(preferHoliday ? 0 : 1, officeCount(result.placements(), holiday));
+        }
+    }
+
+    private static RuleProfile staffingProfile(Map<RuleProfile.DayType, Map<ShiftType.Period, Integer>> staffing,
+                                               Map<RuleProfile.DayType, Integer> office, boolean preferHoliday) {
+        var off = new RuleProfile.Policy(RuleProfile.Mode.OFF, 0);
+        return new RuleProfile("coverage", staffing, preferHoliday,
+                new RuleProfile.ElapsedRest(off, 0, Set.of()),
+                new RuleProfile.CalendarRest(off, 0, Set.of(), Set.of()),
+                new RuleProfile.SundayRest(off, 0, false, false), office);
+    }
+
+    private static long officeCount(List<Placement> rows, LocalDate date) {
+        return rows.stream().filter(row -> row.date().equals(date)).map(Placement::employeeId).distinct().count();
+    }
+
     private PlanningProblem load(String profileName) throws IOException {
         PilotData data = read("noc-month.json", PilotData.class);
         return new PlanningProblem(data.month(), data.zone(), read(profileName, RuleProfile.class), data.employees(),

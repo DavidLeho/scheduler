@@ -68,6 +68,13 @@
         <label><input type="checkbox" name="holidayOverridesWeekend" value="true" th:checked="${rules != null and rules.holidayOverridesWeekend()}">Ünnepnap élvez elsőbbséget hétvégén</label>
     </fieldset>
     <fieldset class="manage-editor-group">
+      <legend>Irodai minimumlétszám (kötelező)</legend>
+      <p class="manage-editor-wide">Az adott napon irodai munkára beosztott dolgozók száma. Az üres vagy nulla érték kikapcsolja a minimumot.</p>
+      <label>Irodai minimum hétköznap<input type="number" name="weekdayOffice" min="0" max="1000" th:value="${rules == null ? null : rules.weekdayOffice()}"></label>
+      <label>Irodai minimum hétvégén<input type="number" name="weekendOffice" min="0" max="1000" th:value="${rules == null ? null : rules.weekendOffice()}"></label>
+      <label>Irodai minimum ünnepnapon<input type="number" name="holidayOffice" min="0" max="1000" th:value="${rules == null ? null : rules.holidayOffice()}"></label>
+    </fieldset>
+    <fieldset class="manage-editor-group">
       <legend>Műszakok közötti pihenő (kötelező)</legend>
         <label>Minimum percben<input type="number" name="elapsedRestMinutes" min="0" max="1440" th:value="${rules == null ? null : rules.elapsedRestMinutes()}"></label>
     </fieldset>

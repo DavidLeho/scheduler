@@ -6,7 +6,13 @@ import java.util.Set;
 
 public record RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>> staffingMinimums,
                           boolean holidayOverridesWeekend, ElapsedRest elapsedRest, CalendarRest calendarRest,
-                          SundayRest sundayRest) {
+                          SundayRest sundayRest, Map<DayType, Integer> officeMinimums) {
+
+    public RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>> staffingMinimums,
+                       boolean holidayOverridesWeekend, ElapsedRest elapsedRest, CalendarRest calendarRest,
+                       SundayRest sundayRest) {
+        this(id, staffingMinimums, holidayOverridesWeekend, elapsedRest, calendarRest, sundayRest, Map.of());
+    }
 
     public RuleProfile {
         if (id == null || id.isBlank()) throw new IllegalArgumentException("Profile ID is required");
@@ -14,6 +20,11 @@ public record RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>
                 Map.Entry::getKey, entry -> Map.copyOf(entry.getValue())));
         if (staffingMinimums.values().stream().flatMap(map -> map.values().stream()).anyMatch(value -> value < 0)) {
             throw new IllegalArgumentException("Staffing minimums cannot be negative");
+        }
+        // Older profile fixtures omit office settings.
+        officeMinimums = officeMinimums == null ? Map.of() : Map.copyOf(officeMinimums);
+        if (officeMinimums.values().stream().anyMatch(value -> value < 0)) {
+            throw new IllegalArgumentException("Office minimums cannot be negative");
         }
         Objects.requireNonNull(elapsedRest);
         Objects.requireNonNull(calendarRest);
