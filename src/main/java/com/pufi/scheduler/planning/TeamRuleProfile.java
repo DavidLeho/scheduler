@@ -36,6 +36,15 @@ public class TeamRuleProfile {
     @ElementCollection
     private Set<Long> restTriggerShiftIds = new HashSet<>();
 
+    @ElementCollection
+    private Set<Long> weekdayStandbyShiftIds = new HashSet<>();
+
+    @ElementCollection
+    private Set<Long> weekendStandbyShiftIds = new HashSet<>();
+
+    @ElementCollection
+    private Set<Long> holidayStandbyShiftIds = new HashSet<>();
+
     protected TeamRuleProfile() {}
 
     public TeamRuleProfile(PlanningTeam team) {
@@ -48,6 +57,19 @@ public class TeamRuleProfile {
         this.restTriggerShiftIds.clear();
         this.restTriggerShiftIds.addAll(restTriggerShiftIds);
     }
+
+    public void configureStandby(Set<Long> weekday, Set<Long> weekend, Set<Long> holiday) {
+        weekdayStandbyShiftIds.clear();
+        weekdayStandbyShiftIds.addAll(weekday);
+        weekendStandbyShiftIds.clear();
+        weekendStandbyShiftIds.addAll(weekend);
+        holidayStandbyShiftIds.clear();
+        holidayStandbyShiftIds.addAll(holiday);
+    }
+
+    public Set<Long> getWeekdayStandbyShiftIds() { return weekdayStandbyShiftIds; }
+    public Set<Long> getWeekendStandbyShiftIds() { return weekendStandbyShiftIds; }
+    public Set<Long> getHolidayStandbyShiftIds() { return holidayStandbyShiftIds; }
 
     public Long getId() { return id; }
 

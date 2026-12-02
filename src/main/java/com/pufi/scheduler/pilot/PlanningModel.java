@@ -38,9 +38,12 @@ final class PlanningModel {
         }
 
         for (LocalDate date : dates) {
+            var standbyCoverage = problem.profile().standbyCoverage().get(problem.dayType(date));
             for (Employee employee : problem.employees()) {
                 for (ShiftType shift : problem.shiftTypes()) {
-                    if (shift.kind().timed() && employee.canWork(shift)) {
+                    if (shift.kind().timed() && employee.canWork(shift)
+                            && (shift.kind() != ShiftType.Kind.STANDBY || standbyCoverage == null
+                            || standbyCoverage.shiftCodes().contains(shift.code()))) {
                         add(new Placement(employee.id(), date, shift.code()), shift);
                     }
                 }

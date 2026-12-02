@@ -306,6 +306,16 @@ A team profile can require a different minimum number of employees working in th
 
 **Automated coverage.** [Solver acceptance tests](planning-pilot/src/test/java/com/pufi/scheduler/pilot/CpSatPlannerAcceptanceTests.java) distinguish general and office staffing, verify fixed office work and exercise weekend, holiday and working-day classification. [Profile E2E](e2e/tests/planning-profiles.spec.ts) verifies saved settings and clearing a field. [Planning E2E](e2e/tests/schedule-planning.spec.ts) verifies rejection when the available workers cannot meet the office minimum.
 
+### BR-030 — Standby coverage
+
+The profile can require separate day and night standby coverage for weekdays, weekends and holidays. Each configured day type selects the standby types that the solver can propose and count toward its minimum. Existing qualifying standby counts, and the solver preserves existing rows. Employee standby permission and shift eligibility both apply. A shift that covers both periods may count for both. Blank minimums are zero, and leaving a day type entirely unset retains its previous standby behavior.
+
+**Example.** A weekday profile can require one daytime standby of a selected type and a weekend profile can require one 24-hour standby covering both periods. An existing eligible daytime standby satisfies that weekday requirement.
+
+**Source.** [StaffingRule](src/main/java/com/pufi/scheduler/pilot/StaffingRule.java), [PlanningModel](src/main/java/com/pufi/scheduler/pilot/PlanningModel.java), and [TeamPlanningInput](src/main/java/com/pufi/scheduler/planning/TeamPlanningInput.java).
+
+**Automated coverage.** The solver acceptance suite exercises fixed standby, both periods, day-type configuration and infeasible coverage without eligible employees. The profile browser test verifies the minimum and selected standby type persist.
+
 ## Unresolved product questions
 
 - The stored vacation allocation and selected-month balance do not establish an annual accounting policy. Carryover, cross-month deduction and approval requirements need a product decision.

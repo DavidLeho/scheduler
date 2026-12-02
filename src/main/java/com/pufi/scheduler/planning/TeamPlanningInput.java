@@ -10,6 +10,7 @@ import com.pufi.scheduler.pilot.ShiftType;
 import com.pufi.scheduler.pilot.ShiftType.Kind;
 import com.pufi.scheduler.pilot.ShiftType.Location;
 import com.pufi.scheduler.pilot.ShiftType.Period;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.Map;
 import java.util.Set;
@@ -37,7 +38,27 @@ final class TeamPlanningInput {
                         settings.vacationCountsAsSundayRest()),
                 Map.of(DayType.WEEKDAY, value(settings.weekdayOffice()),
                         DayType.WEEKEND, value(settings.weekendOffice()),
-                        DayType.HOLIDAY, value(settings.holidayOffice())));
+                        DayType.HOLIDAY, value(settings.holidayOffice())), standbyCoverage(profile));
+    }
+
+    private static Map<DayType, RuleProfile.StandbyCoverage> standbyCoverage(TeamRuleProfile profile) {
+        var settings = profile.getRules();
+        Map<DayType, RuleProfile.StandbyCoverage> coverage = new EnumMap<>(DayType.class);
+        addStandby(coverage, DayType.WEEKDAY, settings.weekdayStandbyDay(), settings.weekdayStandbyNight(),
+                profile.getWeekdayStandbyShiftIds());
+        addStandby(coverage, DayType.WEEKEND, settings.weekendStandbyDay(), settings.weekendStandbyNight(),
+                profile.getWeekendStandbyShiftIds());
+        addStandby(coverage, DayType.HOLIDAY, settings.holidayStandbyDay(), settings.holidayStandbyNight(),
+                profile.getHolidayStandbyShiftIds());
+        return coverage;
+    }
+
+    private static void addStandby(Map<DayType, RuleProfile.StandbyCoverage> coverage, DayType type,
+                                   Integer day, Integer night, Set<Long> ids) {
+        if (!ids.isEmpty() || value(day) > 0 || value(night) > 0) {
+            coverage.put(type, new RuleProfile.StandbyCoverage(minimums(day, night),
+                    ids.stream().map(String::valueOf).collect(Collectors.toUnmodifiableSet())));
+        }
     }
 
     static ShiftType shift(com.pufi.scheduler.ShiftType source) {

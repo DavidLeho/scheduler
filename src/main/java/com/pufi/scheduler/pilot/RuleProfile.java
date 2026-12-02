@@ -6,7 +6,14 @@ import java.util.Set;
 
 public record RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>> staffingMinimums,
                           boolean holidayOverridesWeekend, ElapsedRest elapsedRest, CalendarRest calendarRest,
-                          SundayRest sundayRest, Map<DayType, Integer> officeMinimums) {
+                          SundayRest sundayRest, Map<DayType, Integer> officeMinimums,
+                          Map<DayType, StandbyCoverage> standbyCoverage) {
+
+    public RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>> staffingMinimums,
+                       boolean holidayOverridesWeekend, ElapsedRest elapsedRest, CalendarRest calendarRest,
+                       SundayRest sundayRest, Map<DayType, Integer> officeMinimums) {
+        this(id, staffingMinimums, holidayOverridesWeekend, elapsedRest, calendarRest, sundayRest, officeMinimums, Map.of());
+    }
 
     public RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>> staffingMinimums,
                        boolean holidayOverridesWeekend, ElapsedRest elapsedRest, CalendarRest calendarRest,
@@ -26,9 +33,21 @@ public record RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>
         if (officeMinimums.values().stream().anyMatch(value -> value < 0)) {
             throw new IllegalArgumentException("Office minimums cannot be negative");
         }
+        standbyCoverage = standbyCoverage == null ? Map.of() : Map.copyOf(standbyCoverage);
         Objects.requireNonNull(elapsedRest);
         Objects.requireNonNull(calendarRest);
         Objects.requireNonNull(sundayRest);
+    }
+
+    public record StandbyCoverage(Map<ShiftType.Period, Integer> minimums, Set<String> shiftCodes) {
+        public StandbyCoverage {
+            minimums = Map.copyOf(minimums);
+            shiftCodes = Set.copyOf(shiftCodes);
+            if (minimums.values().stream().anyMatch(value -> value < 0)
+                    || shiftCodes.isEmpty() && minimums.values().stream().anyMatch(value -> value > 0)) {
+                throw new IllegalArgumentException("Positive standby minimums require eligible shift types");
+            }
+        }
     }
 
     public enum DayType { WEEKDAY, WEEKEND, HOLIDAY }

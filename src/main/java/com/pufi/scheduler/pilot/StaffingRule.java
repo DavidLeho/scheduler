@@ -3,7 +3,6 @@ package com.pufi.scheduler.pilot;
 import com.google.ortools.sat.LinearExpr;
 import com.google.ortools.sat.Literal;
 import com.pufi.scheduler.pilot.RuleProfile.DayType;
-import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,12 +15,18 @@ final class StaffingRule implements SolverRule {
     @Override
     public void addTo(PlanningModel schedule) {
         for (LocalDate date : schedule.dates) {
-            DayType dayType = dayType(schedule.problem, date);
+            DayType dayType = schedule.problem.dayType(date);
             var profile = schedule.problem.profile();
             profile.staffingMinimums().getOrDefault(dayType, Map.of()).forEach((period, minimum) ->
                     requireStaffing(schedule, date, minimum, shift -> shift.coverage().contains(period)));
             requireStaffing(schedule, date, profile.officeMinimums().getOrDefault(dayType, 0),
                     shift -> shift.kind() == ShiftType.Kind.WORK && shift.location() == ShiftType.Location.OFFICE);
+            var standby = profile.standbyCoverage().get(dayType);
+            if (standby != null) {
+                standby.minimums().forEach((period, minimum) -> requireStaffing(schedule, date, minimum,
+                        shift -> shift.kind() == ShiftType.Kind.STANDBY && standby.shiftCodes().contains(shift.code())
+                                && shift.coverage().contains(period)));
+            }
         }
     }
 
@@ -46,12 +51,4 @@ final class StaffingRule implements SolverRule {
         schedule.model.addGreaterOrEqual(LinearExpr.sum(covering.toArray(Literal[]::new)), minimum);
     }
 
-    private DayType dayType(PlanningProblem problem, LocalDate date) {
-        boolean weekend = !problem.workingDays().contains(date)
-                && (date.getDayOfWeek() == DayOfWeek.SATURDAY || date.getDayOfWeek() == DayOfWeek.SUNDAY);
-        if (problem.holidays().contains(date) && (!weekend || problem.profile().holidayOverridesWeekend())) {
-            return DayType.HOLIDAY;
-        }
-        return weekend ? DayType.WEEKEND : DayType.WEEKDAY;
-    }
 }

@@ -1,5 +1,6 @@
 package com.pufi.scheduler.pilot;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
@@ -25,6 +26,15 @@ public record PlanningProblem(YearMonth month, ZoneId zone, RuleProfile profile,
         holidays = Set.copyOf(holidays);
         workingDays = Set.copyOf(workingDays);
         fixed = Set.copyOf(fixed);
+    }
+
+    RuleProfile.DayType dayType(LocalDate date) {
+        boolean weekend = !workingDays.contains(date)
+                && (date.getDayOfWeek() == DayOfWeek.SATURDAY || date.getDayOfWeek() == DayOfWeek.SUNDAY);
+        if (holidays.contains(date) && (!weekend || profile.holidayOverridesWeekend())) {
+            return RuleProfile.DayType.HOLIDAY;
+        }
+        return weekend ? RuleProfile.DayType.WEEKEND : RuleProfile.DayType.WEEKDAY;
     }
 
     public record Employee(String id, Set<String> eligibleShiftCodes, boolean standbyEligible) {

@@ -6,7 +6,7 @@ test('saves and edits the rules of a team profile', async ({ management, page, t
   const teamName = `E2E Team ${randomUUID()}`;
   const profileName = 'Day coverage';
   const employee = await testData.createEmployee();
-  const shift = await testData.createShift(12);
+  const shift = await testData.createShift(12, { standby: true });
 
   await management.open('profiles');
   await page.getByLabel('Csapatnév').fill(teamName);
@@ -20,6 +20,9 @@ test('saves and edits the rules of a team profile', async ({ management, page, t
   await newProfile.getByLabel('Irodai minimum hétköznap').fill('2');
   await newProfile.getByLabel('Irodai minimum hétvégén').fill('1');
   await newProfile.getByLabel('Irodai minimum ünnepnapon').fill('0');
+  const standby = newProfile.getByRole('group', { name: 'Készenléti minimum hétköznap' });
+  await standby.getByLabel('Nappal').fill('1');
+  await standby.getByLabel(shift, { exact: true }).check();
   const rest = newProfile.getByRole('group', { name: 'Pihenőnapok kijelölt műszakok után' });
   await rest.getByRole('combobox', { name: 'Mód' }).selectOption('PREFERRED');
   await rest.getByLabel('Pihenőnapok száma').fill('2');
@@ -33,6 +36,9 @@ test('saves and edits the rules of a team profile', async ({ management, page, t
   await expect(editor.getByLabel('Irodai minimum hétköznap')).toHaveValue('2');
   await expect(editor.getByLabel('Irodai minimum hétvégén')).toHaveValue('1');
   await expect(editor.getByLabel('Irodai minimum ünnepnapon')).toHaveValue('0');
+  const savedStandby = editor.getByRole('group', { name: 'Készenléti minimum hétköznap' });
+  await expect(savedStandby.getByLabel('Nappal')).toHaveValue('1');
+  await expect(savedStandby.getByLabel(shift, { exact: true })).toBeChecked();
   const savedRest = editor.getByRole('group', { name: 'Pihenőnapok kijelölt műszakok után' });
   await expect(savedRest.getByRole('combobox', { name: 'Mód' })).toHaveValue('PREFERRED');
   await expect(savedRest.getByLabel(shift, { exact: true })).toBeChecked();

@@ -26,7 +26,7 @@ Shift types distinguish local start/end and overnight offset, credited work minu
 
 | Class | Profile settings and behavior |
 | --- | --- |
-| `StaffingRule` | Required distinct employee counts per roster date and period, plus a separate count of normal office workers per roster date. Missing or zero minimums leave that count unconstrained. A profile resolves weekend/holiday precedence. |
+| `StaffingRule` | Required distinct employee counts per roster date and period, plus separate office and standby counts. Standby uses a profile-specific catalog per day type. Missing or zero minimums leave that count unconstrained. A profile resolves weekend/holiday precedence. |
 | `ElapsedRestRule` | Minimum actual minutes between timed placements of the selected kinds. |
 | `CalendarRestRule` | Number of dates following the triggering roster date, triggering shift codes, and blocked kinds. |
 | `SundayRestRule` | Minimum free Sundays, including how vacation and standby count. Work overlapping the Sunday interval counts even if it started on Saturday. |
@@ -41,4 +41,4 @@ Each solver rule has its own class and receives the common model. To extend the 
 
 The acceptance tests generate with both profiles and check staffing, occupancy, fixed inputs, cross-month context, eligibility, the difference between required and preferred rules, and infeasible cases. Callers must feed the fixed placements on both sides of the month that affect their configured rest rules.
 
-Monthly hour bounds, weekly and rolling rest and hour limits, standby demand and caps, long-term balancing, and office ratios remain outside this milestone. The prototype does not establish compliance with the complete requirements.
+Monthly hour bounds, weekly and rolling rest and hour limits, standby caps, long-term balancing, and office ratios remain outside this milestone. The prototype does not establish compliance with the complete requirements.

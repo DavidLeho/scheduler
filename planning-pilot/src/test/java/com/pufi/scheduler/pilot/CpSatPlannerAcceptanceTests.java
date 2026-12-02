@@ -253,6 +253,39 @@ class CpSatPlannerAcceptanceTests {
         return rows.stream().filter(row -> row.date().equals(date)).map(Placement::employeeId).distinct().count();
     }
 
+    @Test
+    void standbyCoverageUsesConfiguredTypesAndKeepsEligibleFixedWork() {
+        var day = ShiftType.Period.DAY;
+        var night = ShiftType.Period.NIGHT;
+        var dayStandby = new ShiftType("DAY-ON", ShiftType.Kind.STANDBY, LocalTime.of(8, 0), LocalTime.of(20, 0),
+                0, 0, 720, ShiftType.Location.NONE, Set.of(day));
+        var allDayStandby = new ShiftType("ALL-ON", ShiftType.Kind.STANDBY, LocalTime.of(8, 0), LocalTime.of(8, 0),
+                1, 0, 1440, ShiftType.Location.NONE, Set.of(day, night));
+        var worker = new Employee("E01", Set.of("DAY-ON", "ALL-ON"), true);
+        var ineligible = new Employee("E02", Set.of("DAY-ON", "ALL-ON"), false);
+        var off = new RuleProfile.Policy(RuleProfile.Mode.OFF, 0);
+        var calendarOff = new RuleProfile.CalendarRest(off, 0, Set.of(), Set.of());
+        var profile = new RuleProfile("standby", Map.of(), true,
+                new RuleProfile.ElapsedRest(off, 0, Set.of()), calendarOff,
+                new RuleProfile.SundayRest(off, 0, false, false), Map.of(), Map.of(
+                RuleProfile.DayType.WEEKDAY, new RuleProfile.StandbyCoverage(Map.of(day, 1), Set.of("DAY-ON")),
+                RuleProfile.DayType.WEEKEND, new RuleProfile.StandbyCoverage(Map.of(day, 1, night, 1), Set.of("ALL-ON")),
+                RuleProfile.DayType.HOLIDAY, new RuleProfile.StandbyCoverage(Map.of(day, 1, night, 1), Set.of("ALL-ON"))));
+        var fixed = new Placement("E01", date(1), "DAY-ON");
+        var types = List.of(dayStandby, allDayStandby);
+        var holidays = Set.of(date(3));
+        var problem = new PlanningProblem(YearMonth.of(2027, 2), ZoneId.of("Europe/Budapest"), profile,
+                List.of(worker, ineligible), types, holidays, Set.of(fixed));
+        var result = planner.solveForCalendar(problem, SOLVE_LIMIT, calendarOff);
+        assertEquals(CpSolverStatus.OPTIMAL, result.status());
+        assertEquals(28, result.placements().size());
+        assertTrue(result.placements().containsAll(List.of(fixed, new Placement("E01", date(3), "ALL-ON"),
+                new Placement("E01", date(6), "ALL-ON"))));
+        assertTrue(result.placements().stream().allMatch(row -> row.employeeId().equals("E01")));
+        assertInfeasible(planner.solveForCalendar(new PlanningProblem(problem.month(), problem.zone(), profile,
+                List.of(ineligible), types, holidays, Set.of()), SOLVE_LIMIT, calendarOff));
+    }
+
     private PlanningProblem load(String profileName) throws IOException {
         PilotData data = read("noc-month.json", PilotData.class);
         return new PlanningProblem(data.month(), data.zone(), read(profileName, RuleProfile.class), data.employees(),

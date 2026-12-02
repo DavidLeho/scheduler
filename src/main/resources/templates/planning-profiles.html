@@ -75,6 +75,42 @@
       <label>Irodai minimum ünnepnapon<input type="number" name="holidayOffice" min="0" max="1000" th:value="${rules == null ? null : rules.holidayOffice()}"></label>
     </fieldset>
     <fieldset class="manage-editor-group">
+      <legend>Készenléti minimum hétköznap</legend>
+      <label>Nappal<input type="number" name="weekdayStandbyDay" min="0" max="1000" th:value="${rules == null ? null : rules.weekdayStandbyDay()}"></label>
+      <label>Éjjel<input type="number" name="weekdayStandbyNight" min="0" max="1000" th:value="${rules == null ? null : rules.weekdayStandbyNight()}"></label>
+      <div class="skill-checkboxes manage-editor-wide" role="group" aria-label="Készenléti műszaktípusok">
+        <label th:each="shift : ${manageableShiftTypes}" th:if="${shift.standby}">
+          <input type="checkbox" name="weekdayStandbyShiftIds" th:value="${shift.id}"
+                 th:checked="${profile != null and profile.weekdayStandbyShiftIds.contains(shift.id)}">
+          <span th:text="${shift.code}"></span>
+        </label>
+      </div>
+    </fieldset>
+    <fieldset class="manage-editor-group">
+      <legend>Készenléti minimum hétvégén</legend>
+      <label>Nappal<input type="number" name="weekendStandbyDay" min="0" max="1000" th:value="${rules == null ? null : rules.weekendStandbyDay()}"></label>
+      <label>Éjjel<input type="number" name="weekendStandbyNight" min="0" max="1000" th:value="${rules == null ? null : rules.weekendStandbyNight()}"></label>
+      <div class="skill-checkboxes manage-editor-wide" role="group" aria-label="Készenléti műszaktípusok">
+        <label th:each="shift : ${manageableShiftTypes}" th:if="${shift.standby}">
+          <input type="checkbox" name="weekendStandbyShiftIds" th:value="${shift.id}"
+                 th:checked="${profile != null and profile.weekendStandbyShiftIds.contains(shift.id)}">
+          <span th:text="${shift.code}"></span>
+        </label>
+      </div>
+    </fieldset>
+    <fieldset class="manage-editor-group">
+      <legend>Készenléti minimum ünnepnapon</legend>
+      <label>Nappal<input type="number" name="holidayStandbyDay" min="0" max="1000" th:value="${rules == null ? null : rules.holidayStandbyDay()}"></label>
+      <label>Éjjel<input type="number" name="holidayStandbyNight" min="0" max="1000" th:value="${rules == null ? null : rules.holidayStandbyNight()}"></label>
+      <div class="skill-checkboxes manage-editor-wide" role="group" aria-label="Készenléti műszaktípusok">
+        <label th:each="shift : ${manageableShiftTypes}" th:if="${shift.standby}">
+          <input type="checkbox" name="holidayStandbyShiftIds" th:value="${shift.id}"
+                 th:checked="${profile != null and profile.holidayStandbyShiftIds.contains(shift.id)}">
+          <span th:text="${shift.code}"></span>
+        </label>
+      </div>
+    </fieldset>
+    <fieldset class="manage-editor-group">
       <legend>Műszakok közötti pihenő (kötelező)</legend>
         <label>Minimum percben<input type="number" name="elapsedRestMinutes" min="0" max="1440" th:value="${rules == null ? null : rules.elapsedRestMinutes()}"></label>
     </fieldset>

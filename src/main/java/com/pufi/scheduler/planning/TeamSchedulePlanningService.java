@@ -130,12 +130,19 @@ public class TeamSchedulePlanningService {
             neededShifts.add(row.getShiftTypeId());
         }
         rules.calendarRest().triggerCodes().stream().map(Long::valueOf).forEach(neededShifts::add);
+        var configuredStandby = rules.standbyCoverage().values().stream()
+                .flatMap(coverage -> coverage.shiftCodes().stream()).map(Long::valueOf)
+                .collect(Collectors.toUnmodifiableSet());
+        neededShifts.addAll(configuredStandby);
         var types = shifts.findAllById(neededShifts).stream()
                 .sorted(Comparator.comparing(ShiftType::getId)).toList();
         if (types.size() != neededShifts.size()) {
             throw new IllegalArgumentException("Egy kiválasztott műszaktípus már nem létezik. Ellenőrizd a profilt és a dolgozókat.");
         }
 
+        if (types.stream().anyMatch(shift -> configuredStandby.contains(shift.getId()) && !shift.isStandby())) {
+            throw new IllegalArgumentException("A profilban kiválasztott készenléti típus már nem készenléti műszak.");
+        }
         Map<Long, DisplayShift> displayShifts = types.stream()
                 .collect(Collectors.toUnmodifiableMap(ShiftType::getId, DisplayShift::from));
         for (Assignment row : existing) {
