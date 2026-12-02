@@ -73,12 +73,13 @@
             if (!response.ok) throw new Error("Preview request failed");
             const result = await response.json();
             if (request.signal.aborted) return;
-            if (result.message) {
-                status.textContent = result.message;
+            if (result.status === "INFEASIBLE") {
+                const summary = `${result.unchanged} meglévő beosztás. A kötelező szabályok és a meglévő beosztások alapján nincs megoldás.`;
+                status.textContent = result.message ? `${summary} ${result.message}` : summary;
                 return;
             }
-            if (result.status === "INFEASIBLE") {
-                status.textContent = `${result.unchanged} meglévő beosztás. A kötelező szabályok és a meglévő beosztások alapján nincs megoldás.`;
+            if (result.message) {
+                status.textContent = result.message;
                 return;
             }
             if (result.status && !["OPTIMAL", "FEASIBLE"].includes(result.status)) {

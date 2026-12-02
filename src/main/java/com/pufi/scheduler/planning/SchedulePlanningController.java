@@ -1,5 +1,6 @@
 package com.pufi.scheduler.planning;
 
+import com.pufi.scheduler.pilot.CpSatPlanner.StaffingShortage;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.time.YearMonth;
@@ -43,7 +44,7 @@ public class SchedulePlanningController {
                 token = preview.token();
             }
             return ResponseEntity.ok(new TeamPreview(token, preview.status().name(),
-                    preview.snapshot().unchangedCount(), preview.suggestions(), null));
+                    preview.snapshot().unchangedCount(), preview.suggestions(), shortageMessage(preview.staffingShortage())));
         } catch (IllegalArgumentException invalid) {
             return ResponseEntity.ok(new TeamPreview(null, "INVALID_CONFIGURATION", 0, List.of(), invalid.getMessage()));
         }
@@ -59,6 +60,19 @@ public class SchedulePlanningController {
         session.removeAttribute(TEAM_PREVIEW);
         return teamPlanning.apply(preview) ? ResponseEntity.noContent().build()
                 : ResponseEntity.status(HttpStatus.CONFLICT).build();
+    }
+
+    private static String shortageMessage(StaffingShortage shortage) {
+        if (shortage == null) return null;
+        String coverage = switch (shortage.coverage()) {
+            case DAY -> "nappali létszám";
+            case NIGHT -> "éjszakai létszám";
+            case OFFICE -> "irodai létszám";
+            case STANDBY_DAY -> "nappali készenlét";
+            case STANDBY_NIGHT -> "éjszakai készenlét";
+        };
+        return "%s – %s: legalább %d fő szükséges, legfeljebb %d fő áll rendelkezésre."
+                .formatted(shortage.date(), coverage, shortage.minimum(), shortage.available());
     }
 
     public record TeamPreview(UUID token, String status, long unchanged,

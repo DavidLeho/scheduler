@@ -164,6 +164,9 @@ test('BR-028/029 plans for the selected team, preserves manual entries and repor
   await open();
   await generate.click();
   await expect(dialog.getByRole('status')).toContainText('nincs megoldás');
+  await expect(dialog.getByRole('status')).toContainText(
+    '2034-02-01 – irodai létszám: legalább 2 fő szükséges, legfeljebb 1 fő áll rendelkezésre.',
+  );
   await expect(accept).toBeDisabled();
   expect(await assignments(request)).toEqual(saved);
 });

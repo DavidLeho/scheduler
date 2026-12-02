@@ -2,7 +2,9 @@ package com.pufi.scheduler.pilot;
 
 import com.google.ortools.sat.LinearExpr;
 import com.google.ortools.sat.Literal;
+import com.pufi.scheduler.pilot.CpSatPlanner.Coverage;
 import com.pufi.scheduler.pilot.RuleProfile.DayType;
+import com.pufi.scheduler.pilot.ShiftType.Period;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,25 +19,29 @@ final class StaffingRule implements SolverRule {
         for (LocalDate date : schedule.dates) {
             DayType dayType = schedule.problem.dayType(date);
             var profile = schedule.problem.profile();
-            profile.staffingMinimums().getOrDefault(dayType, Map.of()).forEach((period, minimum) ->
-                    requireStaffing(schedule, date, minimum, shift -> shift.coverage().contains(period)));
-            requireStaffing(schedule, date, profile.officeMinimums().getOrDefault(dayType, 0),
-                    shift -> shift.kind() == ShiftType.Kind.WORK && shift.location() == ShiftType.Location.OFFICE);
+            var minimums = profile.staffingMinimums().getOrDefault(dayType, Map.of());
             var standby = profile.standbyCoverage().get(dayType);
-            if (standby != null) {
-                standby.minimums().forEach((period, minimum) -> requireStaffing(schedule, date, minimum,
-                        shift -> shift.kind() == ShiftType.Kind.STANDBY && standby.shiftCodes().contains(shift.code())
-                                && shift.coverage().contains(period)));
+            for (Period period : Period.values()) {
+                requireStaffing(schedule, date, period == Period.DAY ? Coverage.DAY : Coverage.NIGHT,
+                        minimums.getOrDefault(period, 0), shift -> shift.coverage().contains(period));
+                if (standby != null) {
+                    requireStaffing(schedule, date, period == Period.DAY ? Coverage.STANDBY_DAY : Coverage.STANDBY_NIGHT,
+                            standby.minimums().getOrDefault(period, 0), shift -> shift.kind() == ShiftType.Kind.STANDBY
+                                    && standby.shiftCodes().contains(shift.code()) && shift.coverage().contains(period));
+                }
             }
+            requireStaffing(schedule, date, Coverage.OFFICE, profile.officeMinimums().getOrDefault(dayType, 0),
+                    shift -> shift.kind() == ShiftType.Kind.WORK && shift.location() == ShiftType.Location.OFFICE);
         }
     }
 
-    private void requireStaffing(PlanningModel schedule, LocalDate date, int minimum,
+    private void requireStaffing(PlanningModel schedule, LocalDate date, Coverage coverage, int minimum,
                                  Predicate<ShiftType> countsTowardMinimum) {
         if (minimum == 0) return;
         Map<String, List<PlanningModel.Choice>> byEmployee = schedule.choices().stream()
                 .filter(choice -> choice.date().equals(date) && countsTowardMinimum.test(choice.shift()))
                 .collect(Collectors.groupingBy(choice -> choice.placement().employeeId()));
+        schedule.checkStaffingAvailability(date, coverage, minimum, byEmployee);
         List<Literal> covering = new ArrayList<>();
         for (List<PlanningModel.Choice> employeeChoices : byEmployee.values()) {
             if (employeeChoices.size() == 1) {

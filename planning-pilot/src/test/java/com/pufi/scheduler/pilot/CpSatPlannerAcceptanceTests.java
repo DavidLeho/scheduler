@@ -523,6 +523,22 @@ class CpSatPlannerAcceptanceTests {
                 null, null, weekly);
     }
 
+    @Test
+    void diagnosesAStaffingShortageFromAnUnavailableEmployee() {
+        var office = new ShiftType("WORK", ShiftType.Kind.WORK, LocalTime.of(8, 0), LocalTime.of(16, 0),
+                0, 480, 0, ShiftType.Location.OFFICE, Set.of());
+        var unavailable = new ShiftType("-", ShiftType.Kind.UNAVAILABLE, null, null, 0, 0, 0,
+                ShiftType.Location.NONE, Set.of());
+        var profile = staffingProfile(Map.of(), Map.of(RuleProfile.DayType.WEEKDAY, 2), true);
+        var problem = new PlanningProblem(YearMonth.of(2027, 2), ZoneId.of("Europe/Budapest"), profile,
+                List.of(new Employee("E01", Set.of("WORK"), false), new Employee("E02", Set.of("WORK"), false)),
+                List.of(office, unavailable), Set.of(), Set.of(new Placement("E01", date(1), "-")));
+        var result = planner.solveForCalendar(problem, SOLVE_LIMIT, profile.calendarRest());
+        assertInfeasible(result);
+        assertEquals(new CpSatPlanner.StaffingShortage(date(1), CpSatPlanner.Coverage.OFFICE, 2, 1),
+                result.staffingShortage());
+    }
+
     private PlanningProblem load(String profileName) throws IOException {
         PilotData data = read("noc-month.json", PilotData.class);
         return new PlanningProblem(data.month(), data.zone(), read(profileName, RuleProfile.class), data.employees(),

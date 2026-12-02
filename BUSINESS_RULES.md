@@ -380,6 +380,14 @@ An enabled weekly profile uses consecutive fixed-length periods of full calendar
 
 **Source.** [WeeklyLimitsRule](src/main/java/com/pufi/scheduler/pilot/WeeklyLimitsRule.java). Solver tests cover the year boundary, exact continuous rest and averaging. The profile browser test verifies the settings persist.
 
+### BR-039 — Explain a definite staffing shortage in the preview
+
+When the model proves a staffing shortage from eligibility and fixed assignments, the infeasible preview shows the earliest affected date, the day/night, office or standby requirement, the minimum, and an upper bound on the number of available employees. Other interactions between mandatory rules retain the general infeasibility message. An unknown solver result remains separate from an infeasible result.
+
+**Example.** If the office minimum on February 1 is two and at most one employee can work in the office, the preview identifies the date, office rule and counts and keeps acceptance disabled.
+
+**Source.** [StaffingRule](src/main/java/com/pufi/scheduler/pilot/StaffingRule.java) and [SchedulePlanningController](src/main/java/com/pufi/scheduler/planning/SchedulePlanningController.java). Solver and browser tests verify the diagnosis and preservation of existing assignments.
+
 ## Unresolved product questions
 
 - The stored vacation allocation and selected-month balance do not establish an annual accounting policy. Carryover, cross-month deduction and approval requirements need a product decision.

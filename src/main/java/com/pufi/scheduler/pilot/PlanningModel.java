@@ -29,6 +29,8 @@ final class PlanningModel {
     private boolean hasPenalties;
     private final LinearExprBuilder tieBreakers = LinearExpr.newBuilder();
     private long tieBreakerBound;
+    private final Map<String, List<Choice>> fixedByEmployee;
+    private CpSatPlanner.StaffingShortage staffingShortage;
 
     PlanningModel(PlanningProblem problem) {
         this.problem = problem;
@@ -69,10 +71,32 @@ final class PlanningModel {
             }
         }
 
-        constrainPairs((first, second) ->
-                (first.date().equals(second.date()) && (first.standby() == second.standby()
-                        || !first.shift().kind().timed() || !second.shift().kind().timed()))
-                        || first.overlaps(second), new RuleProfile.Policy(RuleProfile.Mode.REQUIRED, 0), "overlap");
+        fixedByEmployee = choices.values().stream().filter(choice -> problem.fixed().contains(choice.placement()))
+                .collect(Collectors.groupingBy(choice -> choice.placement().employeeId()));
+        constrainPairs(PlanningModel::cannotCoexist, new RuleProfile.Policy(RuleProfile.Mode.REQUIRED, 0), "overlap");
+    }
+
+    private static boolean cannotCoexist(Choice first, Choice second) {
+        return first.date().equals(second.date()) && (first.standby() == second.standby()
+                || !first.shift().kind().timed() || !second.shift().kind().timed())
+                || first.overlaps(second);
+    }
+
+    void checkStaffingAvailability(LocalDate date, CpSatPlanner.Coverage coverage, int minimum,
+                                   Map<String, List<Choice>> choicesByEmployee) {
+        if (staffingShortage != null) return;
+        // A count ignoring the other rules is an upper bound, so a shortage here is conclusive.
+        int available = (int) choicesByEmployee.entrySet().stream().filter(entry -> entry.getValue().stream()
+                .anyMatch(candidate -> fixedByEmployee.getOrDefault(entry.getKey(), List.of()).stream()
+                        .noneMatch(fixed -> !fixed.placement().equals(candidate.placement()) && cannotCoexist(fixed, candidate))))
+                .count();
+        if (available < minimum) {
+            staffingShortage = new CpSatPlanner.StaffingShortage(date, coverage, minimum, available);
+        }
+    }
+
+    CpSatPlanner.StaffingShortage staffingShortage() {
+        return staffingShortage;
     }
 
     Collection<Choice> choices() {

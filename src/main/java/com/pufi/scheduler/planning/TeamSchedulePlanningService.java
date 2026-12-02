@@ -70,7 +70,7 @@ public class TeamSchedulePlanningService {
                 .filter(row -> !snapshot.problem().fixed().contains(row))
                 .map(row -> suggestion(row, snapshot))
                 .toList();
-        return new Preview(UUID.randomUUID(), profileId, snapshot, solved.status(), suggestions);
+        return new Preview(UUID.randomUUID(), profileId, snapshot, solved.status(), solved.staffingShortage(), suggestions);
     }
 
     @Transactional
@@ -228,7 +228,8 @@ public class TeamSchedulePlanningService {
         }
     }
 
-    record Preview(UUID token, long profileId, Snapshot snapshot, CpSolverStatus status, List<Suggestion> suggestions) {}
+    record Preview(UUID token, long profileId, Snapshot snapshot, CpSolverStatus status,
+                   CpSatPlanner.StaffingShortage staffingShortage, List<Suggestion> suggestions) {}
 
     public record Suggestion(LocalDate date, long employeeId, String employeeName, long shiftTypeId, String shiftCode,
                              double hours, String assignmentLayer) {}
