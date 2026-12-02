@@ -444,6 +444,12 @@ When a plan is infeasible and no direct staffing shortage or fixed monthly cap w
 
 **Source.** [CpSatPlanner](src/main/java/com/pufi/scheduler/pilot/CpSatPlanner.java) and [PlanningModel](src/main/java/com/pufi/scheduler/pilot/PlanningModel.java). Solver tests distinguish separately feasible rules from their conflict. The browser test verifies the localized explanation and disabled acceptance.
 
+### BR-047 — Written work agreements
+
+The employee editor records a document reference, an inclusive effective start and optional last date, and separate permissions for extended normal shifts and elevated weekly hours. At least one permission is required. Withdrawal makes the agreement ineffective from the specified date and preserves the record. The original signed document remains in the external filing system.
+
+**Source.** [WorkAgreement](src/main/java/com/pufi/scheduler/planning/WorkAgreement.java) and [WorkAgreementController](src/main/java/com/pufi/scheduler/planning/WorkAgreementController.java). The browser test checks validation, persistence and revocation.
+
 ## Unresolved product questions
 
 - The stored vacation allocation and selected-month balance do not establish an annual accounting policy. Carryover, cross-month deduction and approval requirements need a product decision.

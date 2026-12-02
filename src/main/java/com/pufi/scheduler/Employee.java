@@ -1,6 +1,10 @@
 package com.pufi.scheduler;
 
 import com.pufi.scheduler.planning.PlanningTeam;
+import com.pufi.scheduler.planning.WorkAgreement;
+import java.time.LocalDate;
+import java.util.Comparator;
+import java.util.UUID;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.ManyToOne;
 import java.util.HashSet;
@@ -34,6 +38,26 @@ public class Employee {
     private Set<Long> eligibleShiftIds = new HashSet<>();
 
     private Boolean standbyEligible;
+
+    @ElementCollection
+    private Set<WorkAgreement> workAgreements = new HashSet<>();
+
+    public List<WorkAgreement> workAgreements() {
+        return workAgreements.stream().sorted(Comparator.comparing(WorkAgreement::validFrom).reversed()
+                .thenComparing(WorkAgreement::agreementId)).toList();
+    }
+
+    public void registerAgreement(WorkAgreement agreement) {
+        workAgreements.add(agreement);
+    }
+
+    public boolean revokeAgreement(UUID id, LocalDate date) {
+        var agreement = workAgreements.stream().filter(row -> row.agreementId().equals(id)).findFirst().orElse(null);
+        if (agreement == null || !agreement.canRevokeFrom(date)) return false;
+        workAgreements.remove(agreement);
+        workAgreements.add(agreement.revokeFrom(date));
+        return true;
+    }
 
     public PlanningTeam getPlanningTeam() { return planningTeam; }
 

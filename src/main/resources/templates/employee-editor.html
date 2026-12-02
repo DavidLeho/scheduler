@@ -49,6 +49,41 @@
       <button type="submit" class="month-button" th:text="${employee == null ? 'Dolgozó hozzáadása' : 'Mentés'}"></button>
     </div>
   </form>
+  <details th:if="${employee != null}" class="manage-workspace-editor">
+    <summary>Írásbeli megállapodások</summary>
+    <ul th:if="${!employee.workAgreements().isEmpty()}">
+      <li th:each="agreement : ${employee.workAgreements()}">
+        <strong th:text="${agreement.documentReference()}"></strong>
+        <span th:text="${agreement.validFrom().toString() + ' – ' + (agreement.validUntil() == null ? 'határozatlan' : agreement.validUntil().toString())}"></span>
+        <span th:if="${agreement.extendedShiftAllowed()}"> · 24 órás normál műszak</span>
+        <span th:if="${agreement.elevatedWeeklyHoursAllowed()}"> · Emelt heti órakeret</span>
+        <span th:if="${agreement.revokedFrom() != null}" th:text="${' · Visszavonás hatálya: ' + agreement.revokedFrom().toString()}"></span>
+        <form th:if="${agreement.revokedFrom() == null}" method="post" action="/employees/agreements/revoke"
+              class="manage-editor-group">
+          <input type="hidden" name="employeeId" th:value="${employee.id}">
+          <input type="hidden" name="agreementId" th:value="${agreement.agreementId()}">
+          <input type="hidden" name="year" th:value="${year}">
+          <input type="hidden" name="month" th:value="${month}">
+          <label>Visszavonás napja<input type="date" name="revokedFrom" required></label>
+          <div class="manage-editor-actions"><button type="submit" class="month-button">Visszavonás rögzítése</button></div>
+        </form>
+      </li>
+    </ul>
+    <form method="post" action="/employees/agreements">
+      <input type="hidden" name="employeeId" th:value="${employee.id}">
+      <input type="hidden" name="year" th:value="${year}">
+      <input type="hidden" name="month" th:value="${month}">
+      <fieldset class="manage-editor-group">
+        <legend>Új megállapodás</legend>
+        <label>Dokumentumazonosító<input name="documentReference" maxlength="120" required></label>
+        <label>Hatály kezdete<input type="date" name="validFrom" required></label>
+        <label>Hatály utolsó napja<input type="date" name="validUntil"></label>
+        <label><input type="checkbox" name="extendedShiftAllowed" value="true"> 24 órás normál műszak engedélyezése</label>
+        <label><input type="checkbox" name="elevatedWeeklyHoursAllowed" value="true"> Emelt heti órakeret engedélyezése</label>
+      </fieldset>
+      <div class="manage-editor-actions"><button type="submit" class="month-button">Megállapodás rögzítése</button></div>
+    </form>
+  </details>
   <form th:if="${employee != null}" action="/employees/delete" method="post" class="manage-editor-delete"
         onsubmit="return confirm('Biztosan törlöd ezt a dolgozót? A hozzá tartozó beosztások is törlődnek.');">
     <input type="hidden" name="id" th:value="${employee.id}">
