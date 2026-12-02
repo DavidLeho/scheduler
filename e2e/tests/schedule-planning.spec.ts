@@ -182,4 +182,18 @@ test('BR-028/029 plans for the selected team, preserves manual entries and repor
   await expect(dialog.getByRole('status')).toContainText('nincs megoldás');
   await expect(accept).toBeDisabled();
   expect(await assignments(request)).toEqual(saved);
+
+  await management.open('profiles');
+  await page.getByRole('button', { name: /Coverage/ }).filter({ hasText: teamName }).click();
+  await selectedProfile.getByRole('spinbutton', { name: `Havi maximum – ${code}` }).fill('');
+  await selectedProfile.getByRole('combobox', { name: 'Pihenő elszámolási módja' }).selectOption('DAYS');
+  await selectedProfile.getByLabel('Havi pihenőnapok minimuma').fill('1');
+  await selectedProfile.getByRole('button', { name: 'Mentés' }).click();
+  await expect(page.getByText('A szabályprofil mentve.')).toBeVisible();
+  await calendar.open(2034, 2);
+  await open();
+  await generate.click();
+  await expect(dialog.getByRole('status')).toContainText('nincs megoldás');
+  await expect(accept).toBeDisabled();
+  expect(await assignments(request)).toEqual(saved);
 });

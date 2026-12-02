@@ -675,6 +675,28 @@ class CpSatPlannerAcceptanceTests {
                 SOLVE_LIMIT, sameDayOnly.calendarRest()));
     }
 
+    @Test
+    void monthlyRestDaysApplyOnlyToTheTargetMonthIncludingOvernightSpill() {
+        var night = normal("NIGHT", LocalTime.of(20, 0), LocalTime.of(8, 0));
+        var employee = new Employee("E01", Set.of("NIGHT"), false);
+        var month = YearMonth.of(2028, 2);
+        var fixed = Set.of(new Placement("E01", month.atDay(1).minusDays(1), "NIGHT"),
+                new Placement("E01", month.atEndOfMonth(), "NIGHT"),
+                new Placement("E01", month.plusMonths(1).atDay(2), "NIGHT"));
+        for (int minimum : List.of(27, 28)) {
+            var profile = restDayProfile(new RuleProfile.RestDays(0, minimum, false, false));
+            var problem = new PlanningProblem(month, ZoneId.of("Europe/Budapest"), profile,
+                    List.of(employee), List.of(night), Set.of(), fixed);
+            var result = planner.solveForCalendar(problem, SOLVE_LIMIT, profile.calendarRest());
+            if (minimum == 27) {
+                assertFeasible(result);
+                assertEquals(List.of(new Placement("E01", month.atEndOfMonth(), "NIGHT")), result.placements());
+            } else {
+                assertInfeasible(result);
+            }
+        }
+    }
+
     private static RuleProfile restDayProfile(RuleProfile.RestDays days) {
         var off = new RuleProfile.Policy(RuleProfile.Mode.OFF, 0);
         return new RuleProfile("rest-days", Map.of(), true, new RuleProfile.ElapsedRest(off, 0, Set.of()),

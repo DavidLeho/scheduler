@@ -71,8 +71,9 @@ final class TeamPlanningInput {
     }
 
     private static RuleProfile.RestDays restDays(PlanningRules settings) {
-        int minimum = value(settings.minimumRestDaysPerWeek());
-        return !settings.countsRestDays() || minimum == 0 ? null : new RuleProfile.RestDays(minimum,
+        int weekly = value(settings.minimumRestDaysPerWeek());
+        int monthly = value(settings.minimumRestDaysPerMonth());
+        return !settings.countsRestDays() || weekly == 0 && monthly == 0 ? null : new RuleProfile.RestDays(weekly, monthly,
                 settings.standbyCountsAsRestDay(), settings.vacationCountsAsRestDay());
     }
 

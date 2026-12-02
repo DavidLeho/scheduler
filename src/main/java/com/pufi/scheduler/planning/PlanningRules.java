@@ -30,7 +30,7 @@ public record PlanningRules(Integer weekdayDay, Integer weekdayNight, Integer we
                             Integer minimumWeeklyRestHours, Integer averageWeeklyRestHours,
                             Boolean standbyInterruptsWeeklyRest, String weeklyReferenceStart,
                             @Enumerated(EnumType.STRING) RestAccounting restAccounting,
-                            Integer minimumRestDaysPerWeek, Boolean standbyCountsAsRestDay, Boolean vacationCountsAsRestDay) {
+                            Integer minimumRestDaysPerWeek, Integer minimumRestDaysPerMonth, Boolean standbyCountsAsRestDay, Boolean vacationCountsAsRestDay) {
     public enum Mode { OFF, REQUIRED, PREFERRED }
     public enum RestAccounting { CONTINUOUS, DAYS }
 
@@ -71,7 +71,7 @@ public record PlanningRules(Integer weekdayDay, Integer weekdayNight, Integer we
                 && within(averageWeeklyWorkHours, 168) && within(minimumWeeklyRestHours, 168)
                 && within(averageWeeklyRestHours, 168)
                 && (weeklyReferenceStart == null || weeklyAnchor() != null)
-                && within(minimumRestDaysPerWeek, 7)
+                && within(minimumRestDaysPerWeek, 7) && within(minimumRestDaysPerMonth, 31)
                 && (!positive(averageWeeklyWorkHours) && (countsRestDays()
                         || !positive(minimumWeeklyRestHours) && !positive(averageWeeklyRestHours))
                         || weeklyReferenceMonths != null && weeklyAnchor() != null)

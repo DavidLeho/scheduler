@@ -6,6 +6,7 @@ import com.pufi.scheduler.pilot.PlanningProblem.Placement;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAdjusters;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -19,7 +20,7 @@ final class RestDaysRule implements SolverRule {
     @Override
     public void addTo(PlanningModel schedule) {
         var rule = schedule.problem.profile().restDays();
-        if (rule == null || rule.weeklyMinimum() == 0) return;
+        if (rule == null || rule.weeklyMinimum() == 0 && rule.monthlyMinimum() == 0) return;
 
         LocalDate monthStart = schedule.problem.month().atDay(1);
         LocalDate monthEnd = schedule.problem.month().plusMonths(1).atDay(1);
@@ -37,15 +38,27 @@ final class RestDaysRule implements SolverRule {
                     && interruptsRest(catalog.get(row.shiftCode()), rule)).toList();
 
             Map<LocalDate, LinearArgument> busy = new HashMap<>();
-            for (LocalDate day : firstWeek.datesUntil(afterLastWeek).toList()) {
+            LocalDate firstDate = rule.weeklyMinimum() > 0 ? firstWeek : monthStart;
+            LocalDate endDate = rule.weeklyMinimum() > 0 ? afterLastWeek : monthEnd;
+            for (LocalDate day : firstDate.datesUntil(endDate).toList()) {
                 busy.put(day, busyDay(schedule, day, zone, proposed, fixed, catalog));
             }
-            for (LocalDate week = firstWeek; week.isBefore(afterLastWeek); week = week.plusWeeks(1)) {
-                var occupied = LinearExpr.newBuilder();
-                week.datesUntil(week.plusWeeks(1)).forEach(day -> occupied.addTerm(busy.get(day), 1));
-                schedule.model.addLessOrEqual(occupied, 7 - rule.weeklyMinimum());
+            if (rule.weeklyMinimum() > 0) {
+                for (LocalDate week = firstWeek; week.isBefore(afterLastWeek); week = week.plusWeeks(1)) {
+                    requireRestDays(schedule, busy, week, week.plusWeeks(1), rule.weeklyMinimum());
+                }
+            }
+            if (rule.monthlyMinimum() > 0) {
+                requireRestDays(schedule, busy, monthStart, monthEnd, rule.monthlyMinimum());
             }
         }
+    }
+
+    private void requireRestDays(PlanningModel schedule, Map<LocalDate, LinearArgument> busy,
+                                 LocalDate start, LocalDate end, int minimum) {
+        var occupied = LinearExpr.newBuilder();
+        start.datesUntil(end).forEach(day -> occupied.addTerm(busy.get(day), 1));
+        schedule.model.addLessOrEqual(occupied, ChronoUnit.DAYS.between(start, end) - minimum);
     }
 
     private LinearArgument busyDay(PlanningModel schedule, LocalDate day, ZoneId zone,

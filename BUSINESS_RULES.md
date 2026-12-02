@@ -420,6 +420,14 @@ A profile selects either continuous weekly rest or a minimum count of full calen
 
 **Source.** [RestDaysRule](src/main/java/com/pufi/scheduler/pilot/RestDaysRule.java) and [TeamPlanningInput](src/main/java/com/pufi/scheduler/planning/TeamPlanningInput.java). Solver tests cover the full-day boundary and profile switches. The profile browser test verifies the mode and policy persist.
 
+### BR-044 — Monthly rest-day minimum
+
+In rest-day accounting mode, a profile can require a separate monthly minimum of full civil dates off. It uses the same work, standby and vacation treatment as the weekly count, and applies to dates within the target month. The monthly minimum can be active on its own or together with the weekly day count.
+
+**Example.** In a 29-day February, work that spills in from January 31 and work starting on February 29 occupy two dates within the month, leaving 27 full dates off if all other dates are free.
+
+**Source.** [RestDaysRule](src/main/java/com/pufi/scheduler/pilot/RestDaysRule.java). The solver acceptance tests cover leap-month boundaries and the browser suite covers profile persistence and an infeasible occupied month.
+
 ## Unresolved product questions
 
 - The stored vacation allocation and selected-month balance do not establish an annual accounting policy. Carryover, cross-month deduction and approval requirements need a product decision.

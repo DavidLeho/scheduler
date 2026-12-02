@@ -126,9 +126,15 @@ public record RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>
         Objects.requireNonNull(sundayRest);
     }
 
-    public record RestDays(int weeklyMinimum, boolean standbyCountsAsRest, boolean vacationCountsAsRest) {
+    public record RestDays(int weeklyMinimum, int monthlyMinimum, boolean standbyCountsAsRest, boolean vacationCountsAsRest) {
+        public RestDays(int weeklyMinimum, boolean standbyCountsAsRest, boolean vacationCountsAsRest) {
+            this(weeklyMinimum, 0, standbyCountsAsRest, vacationCountsAsRest);
+        }
+
         public RestDays {
-            if (weeklyMinimum < 0 || weeklyMinimum > 7) throw new IllegalArgumentException("Invalid weekly rest-day minimum");
+            if (weeklyMinimum < 0 || weeklyMinimum > 7 || monthlyMinimum < 0 || monthlyMinimum > 31) {
+                throw new IllegalArgumentException("Invalid rest-day minimum");
+            }
         }
     }
 

@@ -124,7 +124,7 @@ public class TeamSchedulePlanningService {
         LocalDate fixedThrough = month.atEndOfMonth().plusDays(context);
         var reference = weekly == null ? null : weekly.periodStart(month);
         boolean weeklyRest = reference != null && weekly.checksRest();
-        boolean restDays = rules.restDays() != null;
+        boolean restDays = rules.restDays() != null && rules.restDays().weeklyMinimum() > 0;
         int loadAfter = weeklyRest || restDays ? Math.max(context, 7) : context;
         LocalDate loadUntil = month.atEndOfMonth().plusDays(loadAfter + 1L);
         var weekend = rules.workloadBalance().weekend();
