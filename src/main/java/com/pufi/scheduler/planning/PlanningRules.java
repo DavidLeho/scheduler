@@ -28,8 +28,11 @@ public record PlanningRules(Integer weekdayDay, Integer weekdayNight, Integer we
                             Integer weekendBalanceShiftWeight,
                             Integer weeklyReferenceMonths, Integer averageWeeklyWorkHours,
                             Integer minimumWeeklyRestHours, Integer averageWeeklyRestHours,
-                            Boolean standbyInterruptsWeeklyRest, String weeklyReferenceStart) {
+                            Boolean standbyInterruptsWeeklyRest, String weeklyReferenceStart,
+                            @Enumerated(EnumType.STRING) RestAccounting restAccounting,
+                            Integer minimumRestDaysPerWeek, Boolean standbyCountsAsRestDay, Boolean vacationCountsAsRestDay) {
     public enum Mode { OFF, REQUIRED, PREFERRED }
+    public enum RestAccounting { CONTINUOUS, DAYS }
 
     public PlanningRules {
         holidayOverridesWeekend = Boolean.TRUE.equals(holidayOverridesWeekend);
@@ -37,6 +40,9 @@ public record PlanningRules(Integer weekdayDay, Integer weekdayNight, Integer we
         standbyPreventsSundayRest = Boolean.TRUE.equals(standbyPreventsSundayRest);
         vacationCountsAsSundayRest = Boolean.TRUE.equals(vacationCountsAsSundayRest);
         standbyInterruptsWeeklyRest = Boolean.TRUE.equals(standbyInterruptsWeeklyRest);
+        restAccounting = restAccounting == null ? RestAccounting.CONTINUOUS : restAccounting;
+        standbyCountsAsRestDay = Boolean.TRUE.equals(standbyCountsAsRestDay);
+        vacationCountsAsRestDay = Boolean.TRUE.equals(vacationCountsAsRestDay);
         if (weeklyReferenceStart != null && weeklyReferenceStart.isBlank()) weeklyReferenceStart = null;
     }
 
@@ -65,11 +71,17 @@ public record PlanningRules(Integer weekdayDay, Integer weekdayNight, Integer we
                 && within(averageWeeklyWorkHours, 168) && within(minimumWeeklyRestHours, 168)
                 && within(averageWeeklyRestHours, 168)
                 && (weeklyReferenceStart == null || weeklyAnchor() != null)
-                && (!positive(averageWeeklyWorkHours) && !positive(minimumWeeklyRestHours) && !positive(averageWeeklyRestHours)
+                && within(minimumRestDaysPerWeek, 7)
+                && (!positive(averageWeeklyWorkHours) && (countsRestDays()
+                        || !positive(minimumWeeklyRestHours) && !positive(averageWeeklyRestHours))
                         || weeklyReferenceMonths != null && weeklyAnchor() != null)
                 && within(elapsedRestMinutes, 1440)
                 && validPolicy(calendarRestMode, calendarRestDays, 31, calendarRestWeight)
                 && validPolicy(sundayRestMode, sundayRestMinimum, 5, sundayRestWeight);
+    }
+
+    boolean countsRestDays() {
+        return restAccounting == RestAccounting.DAYS;
     }
 
     YearMonth weeklyAnchor() {

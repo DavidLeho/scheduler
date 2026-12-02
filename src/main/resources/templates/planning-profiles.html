@@ -165,7 +165,20 @@
       </label>
     </fieldset>
     <fieldset class="manage-editor-group">
-      <legend>Heti munkaidő és egybefüggő pihenő</legend>
+      <legend>Heti munkaidő és pihenő</legend>
+      <label>Pihenő elszámolási módja
+        <select name="restAccounting">
+          <option value="CONTINUOUS" th:selected="${rules == null or rules.restAccounting().name() == 'CONTINUOUS'}">Egybefüggő heti pihenő</option>
+          <option value="DAYS" th:selected="${rules != null and rules.restAccounting().name() == 'DAYS'}">Pihenőnapok száma</option>
+        </select>
+      </label>
+      <label>Heti pihenőnapok minimuma<input type="number" name="minimumRestDaysPerWeek" min="0" max="7"
+                                           th:value="${rules == null ? null : rules.minimumRestDaysPerWeek()}"></label>
+      <label><input type="checkbox" name="standbyCountsAsRestDay" value="true"
+                    th:checked="${rules != null and rules.standbyCountsAsRestDay()}">Készenléti nap beszámít pihenőnapnak</label>
+      <label><input type="checkbox" name="vacationCountsAsRestDay" value="true"
+                    th:checked="${rules != null and rules.vacationCountsAsRestDay()}">Szabadság beszámít pihenőnapnak</label>
+      <p class="manage-editor-wide">A motor a kiválasztott heti pihenőmódot alkalmazza. A heti munkaidőmaximum mindkét módban beállítható.</p>
       <label>Elszámolási időszak kezdőhónapja<input type="month" name="weeklyReferenceStart"
                                               th:value="${rules == null ? null : rules.weeklyReferenceStart()}"></label>
       <label>Heti átlagolási időszak hónapokban<input type="number" name="weeklyReferenceMonths" min="1" max="12"

@@ -123,7 +123,9 @@ public class TeamSchedulePlanningService {
         LocalDate fixedFrom = month.atDay(1).minusDays(context);
         LocalDate fixedThrough = month.atEndOfMonth().plusDays(context);
         var reference = weekly == null ? null : weekly.periodStart(month);
-        int loadAfter = reference != null && weekly.checksRest() ? Math.max(context, 7) : context;
+        boolean weeklyRest = reference != null && weekly.checksRest();
+        boolean restDays = rules.restDays() != null;
+        int loadAfter = weeklyRest || restDays ? Math.max(context, 7) : context;
         LocalDate loadUntil = month.atEndOfMonth().plusDays(loadAfter + 1L);
         var weekend = rules.workloadBalance().weekend();
         LocalDate historyFrom = weekend == null ? month.atDay(1) : month.minusMonths(weekend.months() - 1L).atDay(1);
@@ -137,6 +139,10 @@ public class TeamSchedulePlanningService {
                         .minusDays(1);
             }
             if (weeklyFrom.isBefore(historyFrom)) historyFrom = weeklyFrom;
+        }
+        if (restDays) {
+            var restFrom = month.atDay(1).minusDays(7);
+            if (restFrom.isBefore(historyFrom)) historyFrom = restFrom;
         }
         LocalDate loadFrom = historyFrom.isBefore(fixedFrom) ? historyFrom : fixedFrom;
         List<String> contextDates = loadFrom.datesUntil(loadUntil)

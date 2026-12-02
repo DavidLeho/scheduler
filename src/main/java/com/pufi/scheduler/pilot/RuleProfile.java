@@ -11,7 +11,18 @@ public record RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>
                           SundayRest sundayRest, Map<DayType, Integer> officeMinimums,
                           Map<DayType, StandbyCoverage> standbyCoverage, Integer monthlyStandbyLimitMinutes,
                           MonthlyWork monthlyWork, ShiftLimits shiftLimits, OfficeShare officeShare, WorkloadBalance workloadBalance, WeeklyLimits weeklyLimits,
-                          Map<String, SkillMinimum> skillMinimums) {
+                          Map<String, SkillMinimum> skillMinimums, RestDays restDays) {
+
+    public RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>> staffingMinimums,
+                       boolean holidayOverridesWeekend, ElapsedRest elapsedRest, CalendarRest calendarRest,
+                       SundayRest sundayRest, Map<DayType, Integer> officeMinimums,
+                       Map<DayType, StandbyCoverage> standbyCoverage, Integer monthlyStandbyLimitMinutes,
+                       MonthlyWork monthlyWork, ShiftLimits shiftLimits, OfficeShare officeShare,
+                       WorkloadBalance workloadBalance, WeeklyLimits weeklyLimits, Map<String, SkillMinimum> skillMinimums) {
+        this(id, staffingMinimums, holidayOverridesWeekend, elapsedRest, calendarRest, sundayRest, officeMinimums,
+                standbyCoverage, monthlyStandbyLimitMinutes, monthlyWork, shiftLimits, officeShare, workloadBalance,
+                weeklyLimits, skillMinimums, null);
+    }
 
     public RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>> staffingMinimums,
                        boolean holidayOverridesWeekend, ElapsedRest elapsedRest, CalendarRest calendarRest,
@@ -107,9 +118,18 @@ public record RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>
         }
         shiftLimits = shiftLimits == null ? new ShiftLimits(null, null) : shiftLimits;
         skillMinimums = skillMinimums == null ? Map.of() : Map.copyOf(skillMinimums);
+        if (restDays != null && weeklyLimits != null && weeklyLimits.checksRest()) {
+            throw new IllegalArgumentException("Rest-day counting and continuous weekly rest are mutually exclusive");
+        }
         Objects.requireNonNull(elapsedRest);
         Objects.requireNonNull(calendarRest);
         Objects.requireNonNull(sundayRest);
+    }
+
+    public record RestDays(int weeklyMinimum, boolean standbyCountsAsRest, boolean vacationCountsAsRest) {
+        public RestDays {
+            if (weeklyMinimum < 0 || weeklyMinimum > 7) throw new IllegalArgumentException("Invalid weekly rest-day minimum");
+        }
     }
 
     public record SkillMinimum(int daily, int day, int night) {

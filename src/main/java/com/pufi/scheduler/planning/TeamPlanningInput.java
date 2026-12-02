@@ -51,7 +51,7 @@ final class TeamPlanningInput {
                         settings.officeTargetPercent(), value(settings.officeTolerancePoints())),
                 new RuleProfile.WorkloadBalance(value(settings.workBalanceHoursWeight()),
                         value(settings.workBalanceShiftWeight()), weekendBalance(settings),
-                        value(settings.standbyBalanceHoursWeight())), weeklyLimits(settings), skillMinimums(profile, skills));
+                        value(settings.standbyBalanceHoursWeight())), weeklyLimits(settings), skillMinimums(profile, skills), restDays(settings));
     }
 
     private static Map<String, Integer> monthlyShiftLimits(TeamRuleProfile profile) {
@@ -70,10 +70,16 @@ final class TeamPlanningInput {
         }));
     }
 
+    private static RuleProfile.RestDays restDays(PlanningRules settings) {
+        int minimum = value(settings.minimumRestDaysPerWeek());
+        return !settings.countsRestDays() || minimum == 0 ? null : new RuleProfile.RestDays(minimum,
+                settings.standbyCountsAsRestDay(), settings.vacationCountsAsRestDay());
+    }
+
     private static RuleProfile.WeeklyLimits weeklyLimits(PlanningRules settings) {
         Integer work = positiveMinutes(settings.averageWeeklyWorkHours());
-        Integer minimumRest = positiveMinutes(settings.minimumWeeklyRestHours());
-        Integer averageRest = positiveMinutes(settings.averageWeeklyRestHours());
+        Integer minimumRest = settings.countsRestDays() ? null : positiveMinutes(settings.minimumWeeklyRestHours());
+        Integer averageRest = settings.countsRestDays() ? null : positiveMinutes(settings.averageWeeklyRestHours());
         return work == null && minimumRest == null && averageRest == null ? null : new RuleProfile.WeeklyLimits(
                 settings.weeklyReferenceMonths(), work, minimumRest, averageRest, settings.standbyInterruptsWeeklyRest(),
                 settings.weeklyAnchor());

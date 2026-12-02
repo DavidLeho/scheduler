@@ -49,6 +49,9 @@ test('saves and edits the rules of a team profile', async ({ management, page, t
   await skill.getByLabel('Napi minimum', { exact: true }).fill('2');
   await skill.getByLabel('Nappali minimum', { exact: true }).fill('1');
   await skill.getByLabel('Éjszakai minimum', { exact: true }).fill('3');
+  await newProfile.getByRole('combobox', { name: 'Pihenő elszámolási módja' }).selectOption('DAYS');
+  await newProfile.getByLabel('Heti pihenőnapok minimuma').fill('2');
+  await newProfile.getByLabel('Szabadság beszámít pihenőnapnak').check();
   const rest = newProfile.getByRole('group', { name: 'Pihenőnapok kijelölt műszakok után' });
   await rest.getByRole('combobox', { name: 'Mód' }).selectOption('PREFERRED');
   await rest.getByLabel('Pihenőnapok száma').fill('2');
@@ -96,6 +99,9 @@ test('saves and edits the rules of a team profile', async ({ management, page, t
   await expect(savedSkill.getByLabel('Nappali minimum', { exact: true })).toHaveValue('1');
   await expect(savedSkill.getByLabel('Éjszakai minimum', { exact: true })).toHaveValue('3');
   await savedSkill.getByLabel('Napi minimum', { exact: true }).fill('');
+  await expect(editor.getByRole('combobox', { name: 'Pihenő elszámolási módja' })).toHaveValue('DAYS');
+  await expect(editor.getByLabel('Heti pihenőnapok minimuma')).toHaveValue('2');
+  await expect(editor.getByLabel('Szabadság beszámít pihenőnapnak')).toBeChecked();
   const savedRest = editor.getByRole('group', { name: 'Pihenőnapok kijelölt műszakok után' });
   await expect(savedRest.getByRole('combobox', { name: 'Mód' })).toHaveValue('PREFERRED');
   await expect(savedRest.getByLabel(shift, { exact: true })).toBeChecked();

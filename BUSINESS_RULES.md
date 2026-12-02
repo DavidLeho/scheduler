@@ -412,6 +412,14 @@ A team profile can require a number of people with a given catalog skill on ever
 
 **Source.** [StaffingRule](src/main/java/com/pufi/scheduler/pilot/StaffingRule.java) and [TeamRuleProfile](src/main/java/com/pufi/scheduler/planning/TeamRuleProfile.java). Tests cover qualifying work, standby exclusion, fixed rows, infeasibility and profile persistence.
 
+### BR-043 — Weekly rest-day accounting
+
+A profile selects either continuous weekly rest or a minimum count of full calendar rest days. An active day-count minimum applies to each Monday–Sunday week touching the planned month. Actual work crossing midnight occupies both dates it overlaps. Standby and vacation can independently count as rest under the profile. Known assignments on both sides of the month count. Existing information on future dates is used, and empty future dates are checked again when that month is planned. The weekly average work cap and the other shift-rest rules may still apply in either mode.
+
+**Example.** A Sunday night shift ending Monday at 08:00 prevents Monday from counting as a rest day even when Monday's normal cell is empty.
+
+**Source.** [RestDaysRule](src/main/java/com/pufi/scheduler/pilot/RestDaysRule.java) and [TeamPlanningInput](src/main/java/com/pufi/scheduler/planning/TeamPlanningInput.java). Solver tests cover the full-day boundary and profile switches. The profile browser test verifies the mode and policy persist.
+
 ## Unresolved product questions
 
 - The stored vacation allocation and selected-month balance do not establish an annual accounting policy. Carryover, cross-month deduction and approval requirements need a product decision.

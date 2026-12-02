@@ -644,6 +644,45 @@ class CpSatPlannerAcceptanceTests {
                 shortage.staffingShortage());
     }
 
+    @Test
+    void weeklyRestDaysUseFullCalendarDaysAndToggleStandbyAndVacationIndependently() {
+        var night = normal("NIGHT", LocalTime.of(20, 0), LocalTime.of(8, 0));
+        var on = new ShiftType("ON", ShiftType.Kind.STANDBY, LocalTime.of(8, 0), LocalTime.of(12, 0),
+                0, 0, 240, ShiftType.Location.NONE, Set.of());
+        var vacation = new ShiftType("SZ", ShiftType.Kind.VACATION, null, null, 0, 480, 0,
+                ShiftType.Location.NONE, Set.of());
+        var employee = new Employee("E01", Set.of("NIGHT", "ON"), true);
+        var month = YearMonth.of(2027, 2);
+        var fixed = Set.of(new Placement("E01", month.atDay(1).minusDays(1), "NIGHT"),
+                new Placement("E01", month.atDay(2), "ON"), new Placement("E01", month.atDay(3), "SZ"));
+        for (boolean countStandby : List.of(true, false)) {
+            for (boolean countVacation : List.of(true, false)) {
+                var profile = restDayProfile(new RuleProfile.RestDays(6, countStandby, countVacation));
+                var problem = new PlanningProblem(month, ZoneId.of("Europe/Budapest"), profile,
+                        List.of(employee), List.of(night, on, vacation), Set.of(), fixed);
+                var result = planner.solveForCalendar(problem, SOLVE_LIMIT, profile.calendarRest());
+                if (countStandby && countVacation) {
+                    assertFeasible(result);
+                    assertEquals(2, result.placements().size());
+                } else {
+                    assertInfeasible(result);
+                }
+            }
+        }
+        var sameDayOnly = restDayProfile(new RuleProfile.RestDays(7, true, true));
+        assertInfeasible(planner.solveForCalendar(new PlanningProblem(month, ZoneId.of("Europe/Budapest"),
+                sameDayOnly, List.of(employee), List.of(night, on, vacation), Set.of(), fixed),
+                SOLVE_LIMIT, sameDayOnly.calendarRest()));
+    }
+
+    private static RuleProfile restDayProfile(RuleProfile.RestDays days) {
+        var off = new RuleProfile.Policy(RuleProfile.Mode.OFF, 0);
+        return new RuleProfile("rest-days", Map.of(), true, new RuleProfile.ElapsedRest(off, 0, Set.of()),
+                new RuleProfile.CalendarRest(off, 0, Set.of(), Set.of()),
+                new RuleProfile.SundayRest(off, 0, false, false), Map.of(), Map.of(), null, null, null,
+                null, null, null, Map.of(), days);
+    }
+
     private PlanningProblem load(String profileName) throws IOException {
         PilotData data = read("noc-month.json", PilotData.class);
         return new PlanningProblem(data.month(), data.zone(), read(profileName, RuleProfile.class), data.employees(),
