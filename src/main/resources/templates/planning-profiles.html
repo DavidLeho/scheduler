@@ -139,6 +139,17 @@
       <p class="manage-editor-wide">A korlátok a normál munkavégzésre érvényesek. Az üres mező kikapcsolja az adott szabályt.</p>
     </fieldset>
     <fieldset class="manage-editor-group">
+      <legend>Havi műszakdarab-korlát</legend>
+      <input type="hidden" name="monthlyShiftLimitsSubmitted" value="true">
+      <p class="manage-editor-wide">Maximum dolgozónként, műszaktípusonként. Üres mező esetén nincs korlát, a nulla kizárja a típust.</p>
+      <label th:each="shift : ${manageableShiftTypes}">
+        <span th:text="${shift.code}"></span>
+        <input type="number" min="0" max="31" step="1" th:name="|limits[${shift.id}]|"
+               th:aria-label="|Havi maximum – ${shift.code}|"
+               th:value="${profile == null ? null : profile.monthlyShiftLimits.get(shift.id)}">
+      </label>
+    </fieldset>
+    <fieldset class="manage-editor-group">
       <legend>Heti munkaidő és egybefüggő pihenő</legend>
       <label>Elszámolási időszak kezdőhónapja<input type="month" name="weeklyReferenceStart"
                                               th:value="${rules == null ? null : rules.weeklyReferenceStart()}"></label>

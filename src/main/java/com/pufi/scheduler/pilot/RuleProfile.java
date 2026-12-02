@@ -160,8 +160,18 @@ public record RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>
         }
     }
 
-    public record ShiftLimits(Integer maximumMinutes, Integer consecutiveRestMinimumMinutes) {
+    public record ShiftLimits(Integer maximumMinutes, Integer consecutiveRestMinimumMinutes,
+                              Map<String, Integer> monthlyCounts) {
+        public ShiftLimits(Integer maximumMinutes, Integer consecutiveRestMinimumMinutes) {
+            this(maximumMinutes, consecutiveRestMinimumMinutes, Map.of());
+        }
+
         public ShiftLimits {
+            monthlyCounts = monthlyCounts == null ? Map.of() : Map.copyOf(monthlyCounts);
+            if (monthlyCounts.entrySet().stream().anyMatch(entry -> entry.getKey().isBlank()
+                    || entry.getValue() < 0 || entry.getValue() > 31)) {
+                throw new IllegalArgumentException("Invalid monthly shift count limit");
+            }
             if (maximumMinutes != null && (maximumMinutes < 1 || maximumMinutes > 1440)
                     || consecutiveRestMinimumMinutes != null
                     && (consecutiveRestMinimumMinutes < 1 || consecutiveRestMinimumMinutes > 2880)) {

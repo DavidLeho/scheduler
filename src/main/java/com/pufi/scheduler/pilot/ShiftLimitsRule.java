@@ -6,12 +6,15 @@ import java.time.Duration;
 import java.time.YearMonth;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 final class ShiftLimitsRule implements SolverRule {
 
     @Override
     public void addTo(PlanningModel schedule) {
         var limits = schedule.problem.profile().shiftLimits();
+        if (!limits.monthlyCounts().isEmpty()) limitMonthlyCounts(schedule, limits.monthlyCounts());
         if (limits.maximumMinutes() == null && limits.consecutiveRestMinimumMinutes() == null) return;
 
         for (var employee : schedule.problem.employees()) {
@@ -33,6 +36,17 @@ final class ShiftLimitsRule implements SolverRule {
                 limitTriplets(schedule, work, Duration.ofMinutes(limits.consecutiveRestMinimumMinutes()));
             }
         }
+    }
+
+    private void limitMonthlyCounts(PlanningModel schedule, Map<String, Integer> limits) {
+        var byShift = schedule.choices().stream()
+                .filter(choice -> inMonth(schedule, choice) && choice.shift().kind().timed()
+                        && limits.containsKey(choice.shift().code()))
+                .collect(Collectors.groupingBy(choice -> choice.shift().code(),
+                        Collectors.groupingBy(choice -> choice.placement().employeeId())));
+        byShift.forEach((code, employees) -> employees.values().forEach(choices ->
+                schedule.model.addLessOrEqual(LinearExpr.sum(choices.stream()
+                        .map(PlanningModel.Choice::selected).toArray(Literal[]::new)), limits.get(code))));
     }
 
     private void limitTriplets(PlanningModel schedule, List<PlanningModel.Choice> work, Duration minimum) {

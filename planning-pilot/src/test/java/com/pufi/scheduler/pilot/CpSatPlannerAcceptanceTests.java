@@ -539,6 +539,41 @@ class CpSatPlannerAcceptanceTests {
                 result.staffingShortage());
     }
 
+    @Test
+    void monthlyShiftCountAppliesByEmployeeAndTypeOnlyWithinTheRosterMonth() {
+        var day = new ShiftType("DAY", ShiftType.Kind.WORK, LocalTime.of(8, 0), LocalTime.of(16, 0),
+                0, 480, 0, ShiftType.Location.OFFICE, Set.of(ShiftType.Period.DAY));
+        var on = new ShiftType("ON", ShiftType.Kind.STANDBY, LocalTime.of(16, 0), LocalTime.of(20, 0),
+                0, 0, 240, ShiftType.Location.NONE, Set.of());
+        var members = List.of(new Employee("E01", Set.of("DAY", "ON"), true),
+                new Employee("E02", Set.of("DAY"), false));
+        var month = YearMonth.of(2028, 1);
+        var holiday = month.atDay(6);
+        var fixed = Set.of(new Placement("E01", month.atDay(1), "DAY"),
+                new Placement("E01", month.atDay(1), "ON"),
+                new Placement("E02", month.atDay(1).minusDays(1), "DAY"),
+                new Placement("E02", month.plusMonths(1).atDay(1), "DAY"));
+        var off = new RuleProfile.Policy(RuleProfile.Mode.OFF, 0);
+        var rest = new RuleProfile.CalendarRest(off, 0, Set.of(), Set.of());
+        for (int standbyCap : List.of(1, 0)) {
+            var profile = new RuleProfile("shift-count", Map.of(RuleProfile.DayType.HOLIDAY, Map.of(ShiftType.Period.DAY, 1)),
+                    true, new RuleProfile.ElapsedRest(off, 0, Set.of()), rest,
+                    new RuleProfile.SundayRest(off, 0, false, false), Map.of(), Map.of(), null, null,
+                    new RuleProfile.ShiftLimits(null, null, Map.of("DAY", 1, "ON", standbyCap)));
+            var problem = new PlanningProblem(month, ZoneId.of("Europe/Budapest"), profile,
+                    members, List.of(day, on), Set.of(holiday), fixed);
+            var result = planner.solveForCalendar(problem, SOLVE_LIMIT, rest);
+            if (standbyCap == 0) {
+                assertInfeasible(result);
+            } else {
+                assertFeasible(result);
+                assertEquals(Set.of(new Placement("E01", month.atDay(1), "DAY"),
+                        new Placement("E01", month.atDay(1), "ON"),
+                        new Placement("E02", holiday, "DAY")), Set.copyOf(result.placements()));
+            }
+        }
+    }
+
     private PlanningProblem load(String profileName) throws IOException {
         PilotData data = read("noc-month.json", PilotData.class);
         return new PlanningProblem(data.month(), data.zone(), read(profileName, RuleProfile.class), data.employees(),

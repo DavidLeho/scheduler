@@ -81,7 +81,7 @@ Use **Excel export** on the management page or open [the export endpoint](http:/
 
 ## Automatic team planning
 
-1. Open **Tervezési adatok → Szabályprofilok** to create a team and save its staffing and rest settings. The profile includes daily office minimums for weekdays, weekends and holidays.
+1. Open **Tervezési adatok → Szabályprofilok** to create a team and save its staffing and rest settings. The profile includes daily office minimums for weekdays, weekends and holidays, and optional monthly count limits for each shift type.
 2. In **Műszaktípusok**, configure times, credited work or standby hours, and staffing contribution for the shift types the team will use. In **Dolgozók**, assign each team member and select their eligible types.
 3. Open the desired month and choose **Automatikus beosztás**. Select the team and its profile, then create the preview. Review the proposed additions and the count of existing assignments. Accept to save or discard to close.
 

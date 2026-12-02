@@ -44,11 +44,16 @@ final class TeamPlanningInput {
                         settings.workdayHours() * 60, value(settings.monthlyWorkShortfallHours()) * 60,
                         value(settings.monthlyWorkExcessHours()) * 60),
                 new RuleProfile.ShiftLimits(minutes(settings.maximumShiftHours()),
-                        minutes(settings.consecutiveRestMinimumHours())),
+                        minutes(settings.consecutiveRestMinimumHours()), monthlyShiftLimits(profile)),
                 settings.officeTargetPercent() == null ? null : new RuleProfile.OfficeShare(
                         settings.officeTargetPercent(), value(settings.officeTolerancePoints())),
                 new RuleProfile.WorkloadBalance(value(settings.workBalanceHoursWeight()),
                         value(settings.workBalanceShiftWeight()), weekendBalance(settings)), weeklyLimits(settings));
+    }
+
+    private static Map<String, Integer> monthlyShiftLimits(TeamRuleProfile profile) {
+        var limits = profile.getMonthlyShiftLimits();
+        return limits.keySet().stream().collect(Collectors.toUnmodifiableMap(String::valueOf, limits::get));
     }
 
     private static RuleProfile.WeeklyLimits weeklyLimits(PlanningRules settings) {

@@ -1,5 +1,6 @@
 package com.pufi.scheduler.planning;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Embedded;
@@ -7,11 +8,15 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.MapKeyColumn;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.Version;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 @Entity
@@ -45,6 +50,12 @@ public class TeamRuleProfile {
     @ElementCollection
     private Set<Long> holidayStandbyShiftIds = new HashSet<>();
 
+    @ElementCollection
+    @CollectionTable(name = "team_rule_profile_monthly_shift_limits", joinColumns = @JoinColumn(name = "profile_id"))
+    @MapKeyColumn(name = "shift_type_id")
+    @Column(name = "maximum_count", nullable = false)
+    private Map<Long, Integer> monthlyShiftLimits = new HashMap<>();
+
     protected TeamRuleProfile() {}
 
     public TeamRuleProfile(PlanningTeam team) {
@@ -66,6 +77,13 @@ public class TeamRuleProfile {
         holidayStandbyShiftIds.clear();
         holidayStandbyShiftIds.addAll(holiday);
     }
+
+    public void configureMonthlyShiftLimits(Map<Long, Integer> limits) {
+        monthlyShiftLimits.keySet().retainAll(limits.keySet());
+        monthlyShiftLimits.putAll(limits);
+    }
+
+    public Map<Long, Integer> getMonthlyShiftLimits() { return monthlyShiftLimits; }
 
     public Set<Long> getWeekdayStandbyShiftIds() { return weekdayStandbyShiftIds; }
     public Set<Long> getWeekendStandbyShiftIds() { return weekendStandbyShiftIds; }

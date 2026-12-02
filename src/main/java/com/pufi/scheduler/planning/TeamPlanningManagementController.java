@@ -1,7 +1,9 @@
 package com.pufi.scheduler.planning;
 
 import com.pufi.scheduler.ShiftTypeRepository;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,6 +45,8 @@ public class TeamPlanningManagementController {
     @PostMapping("/planning-profiles")
     public String saveProfile(@RequestParam(required = false) Long id, @RequestParam Long teamId,
                               @RequestParam String name, @ModelAttribute PlanningRules rules, BindingResult binding,
+                              @ModelAttribute MonthlyShiftLimitForm monthlyShiftLimits, BindingResult limitBinding,
+                              @RequestParam(defaultValue = "false") boolean monthlyShiftLimitsSubmitted,
                               @RequestParam(required = false) Set<Long> restTriggerShiftIds,
                               @RequestParam(required = false) Set<Long> weekdayStandbyShiftIds,
                               @RequestParam(required = false) Set<Long> weekendStandbyShiftIds,
@@ -73,10 +77,32 @@ public class TeamPlanningManagementController {
                 || !validStandby(holidayStandby, rules.holidayStandbyDay(), rules.holidayStandbyNight())) {
             return finish(year, month, redirect, "Az aktív készenléti minimumhoz válassz készenléti műszaktípusokat.", false);
         }
+        var limits = limitBinding.hasErrors() ? Map.<Long, Integer>of() : monthlyShiftLimits.configuredLimits();
+        if (limitBinding.hasErrors() || !validMonthlyShiftLimits(limits)) {
+            return finish(year, month, redirect, "A havi műszakdarab-korlát érvényes műszaktípushoz tartozzon, és 0–31 közötti egész szám legyen.", false);
+        }
         profile.update(cleaned, rules, triggers);
         profile.configureStandby(weekdayStandby, weekendStandby, holidayStandby);
+        if (monthlyShiftLimitsSubmitted || monthlyShiftLimits.limits() != null) {
+            profile.configureMonthlyShiftLimits(limits);
+        }
         profiles.save(profile);
         return finish(year, month, redirect, "A szabályprofil mentve.", true);
+    }
+
+    private boolean validMonthlyShiftLimits(Map<Long, Integer> limits) {
+        if (limits.isEmpty()) return true;
+        if (limits.values().stream().anyMatch(count -> count < 0 || count > 31)) return false;
+        var selected = shifts.findAllById(limits.keySet());
+        return selected.size() == limits.size() && selected.stream().noneMatch(shift -> ScheduleEntry.isRestCode(shift.getCode()));
+    }
+
+    public record MonthlyShiftLimitForm(Map<Long, Integer> limits) {
+        Map<Long, Integer> configuredLimits() {
+            if (limits == null) return Map.of();
+            return limits.entrySet().stream().filter(entry -> entry.getValue() != null)
+                    .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
+        }
     }
 
     private boolean validStandby(Set<Long> ids, Integer day, Integer night) {

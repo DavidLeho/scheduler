@@ -388,6 +388,14 @@ When the model proves a staffing shortage from eligibility and fixed assignments
 
 **Source.** [StaffingRule](src/main/java/com/pufi/scheduler/pilot/StaffingRule.java) and [SchedulePlanningController](src/main/java/com/pufi/scheduler/planning/SchedulePlanningController.java). Solver and browser tests verify the diagnosis and preservation of existing assignments.
 
+### BR-040 — Monthly count by shift type
+
+A team profile can set a required monthly maximum per employee for each normal or standby shift type. Existing and proposed rows of that type count together on their roster dates. Rows outside the planned month, vacation and unavailability do not count. A blank field leaves a type unconstrained. Zero permits no assignment of that type under this profile. Limits use stable shift type IDs, so a code rename preserves the configuration.
+
+**Example.** With a maximum of two for a standby type, one saved instance leaves room for one more in that month. Two saved instances remain in place. If existing rows exceed the limit, the preview is infeasible and leaves those rows in place.
+
+**Source.** [ShiftLimitsRule](src/main/java/com/pufi/scheduler/pilot/ShiftLimitsRule.java) and [TeamRuleProfile](src/main/java/com/pufi/scheduler/planning/TeamRuleProfile.java). Acceptance tests cover the exact limit, adjacent months, independent types, per-person allocation and preservation when existing shifts exceed a limit.
+
 ## Unresolved product questions
 
 - The stored vacation allocation and selected-month balance do not establish an annual accounting policy. Carryover, cross-month deduction and approval requirements need a product decision.
