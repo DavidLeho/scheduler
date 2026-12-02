@@ -346,6 +346,34 @@ class CpSatPlannerAcceptanceTests {
         assertInfeasible(planner.solveForCalendar(oneFewerWorkday, SOLVE_LIMIT, calendarOff));
     }
 
+    @Test
+    void consecutiveRestCountsBothGapsAcrossTheYearBoundary() {
+        var employee = new Employee("E01", Set.of("FIRST", "SECOND", "SHORT", "EXACT"), false);
+        var shifts = List.of(
+                normal("FIRST", LocalTime.of(20, 0), LocalTime.of(8, 0)),
+                normal("SECOND", LocalTime.of(16, 0), LocalTime.of(4, 0)),
+                normal("SHORT", LocalTime.of(17, 0), LocalTime.of(5, 0)),
+                normal("EXACT", LocalTime.of(18, 0), LocalTime.of(6, 0)));
+        var off = new RuleProfile.Policy(RuleProfile.Mode.OFF, 0);
+        var calendarOff = new RuleProfile.CalendarRest(off, 0, Set.of(), Set.of());
+        var profile = new RuleProfile("rolling-rest", Map.of(), true,
+                new RuleProfile.ElapsedRest(new RuleProfile.Policy(RuleProfile.Mode.REQUIRED, 0), 480, Set.of(ShiftType.Kind.WORK)),
+                calendarOff, new RuleProfile.SundayRest(off, 0, false, false), Map.of(), Map.of(), null, null,
+                new RuleProfile.ShiftLimits(720, 1320));
+        var problem = new PlanningProblem(YearMonth.of(2028, 1), ZoneId.of("Europe/Budapest"), profile,
+                List.of(employee), shifts, Set.of(), Set.of(new Placement("E01", LocalDate.of(2027, 12, 30), "FIRST"),
+                new Placement("E01", LocalDate.of(2027, 12, 31), "SECOND")));
+        assertInfeasible(planner.solveForCalendar(withFixed(problem,
+                new Placement("E01", LocalDate.of(2028, 1, 1), "SHORT")), SOLVE_LIMIT, calendarOff));
+        assertFeasible(planner.solveForCalendar(withFixed(problem,
+                new Placement("E01", LocalDate.of(2028, 1, 1), "EXACT")), SOLVE_LIMIT, calendarOff));
+    }
+
+    private static ShiftType normal(String code, LocalTime start, LocalTime end) {
+        return new ShiftType(code, ShiftType.Kind.WORK, start, end, end.isAfter(start) ? 0 : 1,
+                720, 0, ShiftType.Location.OFFICE, Set.of());
+    }
+
     private PlanningProblem load(String profileName) throws IOException {
         PilotData data = read("noc-month.json", PilotData.class);
         return new PlanningProblem(data.month(), data.zone(), read(profileName, RuleProfile.class), data.employees(),

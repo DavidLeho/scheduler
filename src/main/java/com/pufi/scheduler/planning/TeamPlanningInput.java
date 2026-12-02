@@ -42,7 +42,9 @@ final class TeamPlanningInput {
                 settings.monthlyStandbyLimitHours() == null ? null : settings.monthlyStandbyLimitHours() * 60,
                 settings.workdayHours() == null ? null : new RuleProfile.MonthlyWork(
                         settings.workdayHours() * 60, value(settings.monthlyWorkShortfallHours()) * 60,
-                        value(settings.monthlyWorkExcessHours()) * 60));
+                        value(settings.monthlyWorkExcessHours()) * 60),
+                new RuleProfile.ShiftLimits(minutes(settings.maximumShiftHours()),
+                        minutes(settings.consecutiveRestMinimumHours())));
     }
 
     private static Map<DayType, RuleProfile.StandbyCoverage> standbyCoverage(TeamRuleProfile profile) {
@@ -92,6 +94,10 @@ final class TeamPlanningInput {
 
     private static Map<Period, Integer> minimums(Integer day, Integer night) {
         return Map.of(Period.DAY, value(day), Period.NIGHT, value(night));
+    }
+
+    private static Integer minutes(Integer hours) {
+        return hours == null ? null : hours * 60;
     }
 
     private static int value(Integer amount) {

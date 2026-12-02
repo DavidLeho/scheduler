@@ -115,6 +115,7 @@ public class TeamSchedulePlanningService {
         RuleProfile rules = TeamPlanningInput.rules(profile);
         int context = Math.max(MandatoryRestRule.REST_DAYS, rules.calendarRest().policy().mode() == RuleProfile.Mode.OFF
                 ? 0 : rules.calendarRest().days());
+        context = Math.max(context, rules.shiftLimits().contextDays());
         List<String> contextDates = month.atDay(1).minusDays(context)
                 .datesUntil(month.atEndOfMonth().plusDays(context + 1L)).map(LocalDate::toString).toList();
         Map<Long, String> memberNames = members.stream().collect(Collectors.toUnmodifiableMap(Employee::getId, Employee::getName));

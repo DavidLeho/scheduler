@@ -8,7 +8,16 @@ public record RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>
                           boolean holidayOverridesWeekend, ElapsedRest elapsedRest, CalendarRest calendarRest,
                           SundayRest sundayRest, Map<DayType, Integer> officeMinimums,
                           Map<DayType, StandbyCoverage> standbyCoverage, Integer monthlyStandbyLimitMinutes,
-                          MonthlyWork monthlyWork) {
+                          MonthlyWork monthlyWork, ShiftLimits shiftLimits) {
+
+    public RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>> staffingMinimums,
+                       boolean holidayOverridesWeekend, ElapsedRest elapsedRest, CalendarRest calendarRest,
+                       SundayRest sundayRest, Map<DayType, Integer> officeMinimums,
+                       Map<DayType, StandbyCoverage> standbyCoverage, Integer monthlyStandbyLimitMinutes,
+                       MonthlyWork monthlyWork) {
+        this(id, staffingMinimums, holidayOverridesWeekend, elapsedRest, calendarRest, sundayRest, officeMinimums,
+                standbyCoverage, monthlyStandbyLimitMinutes, monthlyWork, new ShiftLimits(null, null));
+    }
 
     public RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>> staffingMinimums,
                        boolean holidayOverridesWeekend, ElapsedRest elapsedRest, CalendarRest calendarRest,
@@ -54,9 +63,26 @@ public record RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>
         if (monthlyStandbyLimitMinutes != null && monthlyStandbyLimitMinutes < 0) {
             throw new IllegalArgumentException("The monthly standby limit cannot be negative");
         }
+        shiftLimits = shiftLimits == null ? new ShiftLimits(null, null) : shiftLimits;
         Objects.requireNonNull(elapsedRest);
         Objects.requireNonNull(calendarRest);
         Objects.requireNonNull(sundayRest);
+    }
+
+    public record ShiftLimits(Integer maximumMinutes, Integer consecutiveRestMinimumMinutes) {
+        public ShiftLimits {
+            if (maximumMinutes != null && (maximumMinutes < 1 || maximumMinutes > 1440)
+                    || consecutiveRestMinimumMinutes != null
+                    && (consecutiveRestMinimumMinutes < 1 || consecutiveRestMinimumMinutes > 2880)) {
+                throw new IllegalArgumentException("Invalid shift duration or consecutive rest restriction");
+            }
+        }
+
+        public int contextDays() {
+            if (consecutiveRestMinimumMinutes == null) return 0;
+            // A violating triplet spans at most two shifts plus the configured rest minutes.
+            return 3 + Math.ceilDiv(consecutiveRestMinimumMinutes, 1440);
+        }
     }
 
     public record MonthlyWork(int workdayMinutes, int shortfallMinutes, int excessMinutes) {

@@ -28,6 +28,8 @@ test('saves and edits the rules of a team profile', async ({ management, page, t
   const standby = newProfile.getByRole('group', { name: 'Készenléti minimum hétköznap' });
   await standby.getByLabel('Nappal').fill('1');
   await standby.getByLabel(shift, { exact: true }).check();
+  await newProfile.getByLabel('Két egymást követő pihenő minimuma órában').fill('22');
+  await newProfile.getByLabel('Műszak maximális névleges hossza órában').fill('12');
   const rest = newProfile.getByRole('group', { name: 'Pihenőnapok kijelölt műszakok után' });
   await rest.getByRole('combobox', { name: 'Mód' }).selectOption('PREFERRED');
   await rest.getByLabel('Pihenőnapok száma').fill('2');
@@ -49,6 +51,8 @@ test('saves and edits the rules of a team profile', async ({ management, page, t
   const savedStandby = editor.getByRole('group', { name: 'Készenléti minimum hétköznap' });
   await expect(savedStandby.getByLabel('Nappal')).toHaveValue('1');
   await expect(savedStandby.getByLabel(shift, { exact: true })).toBeChecked();
+  await expect(editor.getByLabel('Két egymást követő pihenő minimuma órában')).toHaveValue('22');
+  await expect(editor.getByLabel('Műszak maximális névleges hossza órában')).toHaveValue('12');
   const savedRest = editor.getByRole('group', { name: 'Pihenőnapok kijelölt műszakok után' });
   await expect(savedRest.getByRole('combobox', { name: 'Mód' })).toHaveValue('PREFERRED');
   await expect(savedRest.getByLabel(shift, { exact: true })).toBeChecked();

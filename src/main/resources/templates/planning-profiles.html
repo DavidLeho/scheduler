@@ -131,6 +131,14 @@
         <label>Minimum percben<input type="number" name="elapsedRestMinutes" min="0" max="1440" th:value="${rules == null ? null : rules.elapsedRestMinutes()}"></label>
     </fieldset>
     <fieldset class="manage-editor-group">
+      <legend>Műszak- és gördülő pihenőkorlátok</legend>
+      <label>Műszak maximális névleges hossza órában<input type="number" name="maximumShiftHours" min="1" max="24"
+                                                        th:value="${rules == null ? null : rules.maximumShiftHours()}"></label>
+      <label>Két egymást követő pihenő minimuma órában<input type="number" name="consecutiveRestMinimumHours" min="1" max="48"
+                                                          th:value="${rules == null ? null : rules.consecutiveRestMinimumHours()}"></label>
+      <p class="manage-editor-wide">A korlátok a normál munkavégzésre érvényesek. Az üres mező kikapcsolja az adott szabályt.</p>
+    </fieldset>
+    <fieldset class="manage-editor-group">
       <legend>Pihenőnapok kijelölt műszakok után</legend>
         <label>Mód
           <select name="calendarRestMode">

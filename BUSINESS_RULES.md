@@ -332,6 +332,14 @@ For each employee, the solver multiplies the month's workdays by the profile's h
 
 **Source.** [MonthlyWorkRule](src/main/java/com/pufi/scheduler/pilot/MonthlyWorkRule.java). The solver acceptance tests cover holiday and substitute workday treatment, fixed work, vacation credit, standby and month boundaries. The profile browser test verifies persistence.
 
+### BR-033 — Shift duration and consecutive rest
+
+The profile can set the maximum nominal duration of a normal work shift and the minimum total of two consecutive rest gaps between three normal work shifts. The duration limit uses local clock times, and the rest gaps use elapsed time in the scheduling time zone. Fixed work adjacent to the planning month participates when a triplet includes the target month. Blank fields disable the corresponding limit.
+
+**Example.** A minimum of 22 hours permits two gaps of 8 and 14 hours, while gaps of 8 and 13 hours make that sequence infeasible. The calculation continues across December and January.
+
+**Source.** [ShiftLimitsRule](src/main/java/com/pufi/scheduler/pilot/ShiftLimitsRule.java). Solver tests cover the exact year-boundary rest threshold, and the profile browser test verifies stored values.
+
 ## Unresolved product questions
 
 - The stored vacation allocation and selected-month balance do not establish an annual accounting policy. Carryover, cross-month deduction and approval requirements need a product decision.
