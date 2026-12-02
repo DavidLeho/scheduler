@@ -140,6 +140,9 @@
             <button type="button" class="summary-column-restore-button" data-summary-restore="ho">
                 HO
             </button>
+            <button type="button" class="summary-column-restore-button" data-summary-restore="office">
+                Iroda
+            </button>
         </div>
 
         <div class="schedule-table-wrapper">
@@ -238,6 +241,13 @@
                             <button type="button" class="summary-column-hide-button" data-summary-hide="ho">−</button>
                         </div>
                     </th>
+                    <th class="summary-header summary-office-column" rowspan="2" data-summary-column="office">
+                        <div class="summary-header-content">
+                            <span>Iroda</span>
+                            <button type="button" class="summary-column-hide-button" data-summary-hide="office"
+                                    aria-label="Iroda oszlop elrejtése">−</button>
+                        </div>
+                    </th>
                 </tr>
 
                 <tr>
@@ -303,6 +313,7 @@
                                             data-night=${shiftType.night},
                                             data-standby=${shiftType.standby},
                                             data-home-office=${shiftType.homeOffice},
+                                            data-credited-work-hours=${shiftType.planningDetails?.creditedWorkHours},
                                             data-description=${shiftType.description}
                                         "
                                         th:text="${
@@ -348,6 +359,8 @@
                             data-summary-column="ho">
                             0%
                         </td>
+                        <td class="summary-cell summary-office-column row-office-hours" rowspan="2"
+                            data-summary-column="office">–</td>
                     </tr>
 
                     <tr class="employee-standby-row"
@@ -379,6 +392,7 @@
                                             data-night=${shiftType.night},
                                             data-standby=${shiftType.standby},
                                             data-home-office=${shiftType.homeOffice},
+                                            data-credited-work-hours=${shiftType.planningDetails?.creditedWorkHours},
                                             data-description=${shiftType.description}
                                         "
                                         th:text="${

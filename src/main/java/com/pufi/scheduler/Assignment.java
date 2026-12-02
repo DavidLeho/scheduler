@@ -99,6 +99,11 @@ public class Assignment {
         return shiftType.getHours();
     }
 
+    public Double getCreditedWorkHours() {
+        var details = shiftType == null ? null : shiftType.getPlanningDetails();
+        return details == null ? null : details.creditedWorkHours();
+    }
+
     public boolean isNight() {
         return shiftType != null && shiftType.isNight();
     }

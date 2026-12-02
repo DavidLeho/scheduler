@@ -859,6 +859,11 @@ td.today-column {
     color: #cbefff;
 }
 
+.summary-office-column {
+    min-width: 90px;
+    white-space: nowrap;
+}
+
 .ho-percent-ok {
     background: #245a2b;
     color: #ffffff;

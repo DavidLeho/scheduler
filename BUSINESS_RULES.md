@@ -340,6 +340,14 @@ The profile can set the maximum nominal duration of a normal work shift and the 
 
 **Source.** [ShiftLimitsRule](src/main/java/com/pufi/scheduler/pilot/ShiftLimitsRule.java). Solver tests cover the exact year-boundary rest threshold, and the profile browser test verifies stored values.
 
+### BR-034 — Monthly office-hours indicator
+
+The calendar shows each employee's credited office hours and their rounded share of credited normal work for the displayed month. It excludes standby, vacation, unavailable entries and dates outside the month. When there is no credited work or a normal assignment lacks a configured credit, the indicator shows a dash with an explanation. The legacy HO summary continues to use its existing calculation.
+
+**Example.** An office type credited with 8 hours and a remote type credited with 4 hours display `8 ó / 67%`. Vacation and standby leave that ratio unchanged.
+
+**Source.** [Assignment](src/main/java/com/pufi/scheduler/Assignment.java) and [calendar summary](src/main/resources/static/calendar.js). The calendar browser test verifies the empty month, immediate changes, exclusion rules and reload.
+
 ## Unresolved product questions
 
 - The stored vacation allocation and selected-month balance do not establish an annual accounting policy. Carryover, cross-month deduction and approval requirements need a product decision.

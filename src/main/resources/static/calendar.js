@@ -109,6 +109,7 @@ function saveAssignmentToCell(cell, option) {
                     ...assignment,
                     shiftCode: option.dataset.code,
                     hours: Number(option.dataset.hours),
+                    creditedWorkHours: option.dataset.creditedWorkHours,
                     night: option.dataset.night === "true",
                     standby: option.dataset.standby === "true",
                     homeOffice: option.dataset.homeOffice === "true",
@@ -251,6 +252,11 @@ function applyShiftToCell(cell, assignment) {
     cell.dataset.night = assignment.night;
     cell.dataset.standby = assignment.standby;
     cell.dataset.homeOffice = assignment.homeOffice;
+    if (assignment.creditedWorkHours != null && assignment.creditedWorkHours !== "") {
+        cell.dataset.creditedWorkHours = assignment.creditedWorkHours;
+    } else {
+        delete cell.dataset.creditedWorkHours;
+    }
 
     updateEmployeeSummary(cell.dataset.employeeId);
 }
@@ -279,6 +285,7 @@ function clearCell(cell) {
     delete cell.dataset.night;
     delete cell.dataset.standby;
     delete cell.dataset.homeOffice;
+    delete cell.dataset.creditedWorkHours;
 
     updateEmployeeSummary(cell.dataset.employeeId);
 }
@@ -384,6 +391,9 @@ function updateEmployeeSummary(employeeId) {
     let standbyHours = 0;
     let homeOfficeHours = 0;
     let vacationUsedHours = 0;
+    let creditedWorkMinutes = 0;
+    let officeWorkMinutes = 0;
+    let missingWorkCredit = false;
 
     const vacationBaseHours = Number(mainRow.dataset.vacationHours || 0);
 
@@ -421,6 +431,15 @@ function updateEmployeeSummary(employeeId) {
 
         shiftCount += 1;
 
+        const creditedHours = Number(cell.dataset.creditedWorkHours);
+        if (!Number.isFinite(creditedHours) || creditedHours < 0) {
+            missingWorkCredit = true;
+        } else {
+            const minutes = Math.round(creditedHours * 60);
+            creditedWorkMinutes += minutes;
+            if (cell.dataset.homeOffice !== "true") officeWorkMinutes += minutes;
+        }
+
         totalHours += hours;
 
         if (cell.dataset.night === "true") {
@@ -438,6 +457,15 @@ function updateEmployeeSummary(employeeId) {
     mainRow.querySelector(".row-shift-count").textContent = shiftCount;
     mainRow.querySelector(".row-night-hours").textContent = formatHours(nightHours);
     mainRow.querySelector(".row-standby-hours").textContent = formatHours(standbyHours);
+
+    const officeCell = mainRow.querySelector(".row-office-hours");
+    const officePercent = creditedWorkMinutes > 0 ? Math.round(officeWorkMinutes * 100 / creditedWorkMinutes) : null;
+    officeCell.textContent = missingWorkCredit || officePercent === null
+        ? "–" : `${formatHours(officeWorkMinutes / 60)} ó / ${officePercent}%`;
+    officeCell.title = missingWorkCredit
+        ? "Van műszak megadott elszámolt munkaóra nélkül."
+        : officePercent === null ? "Nincs elszámolt munkaóra."
+        : "Irodai órák és arány az összes elszámolt munkavégzésen belül.";
 
     const hoPercentCell = mainRow.querySelector(".row-ho-hours");
     const hoPercent = calculateHomeOfficePercent(homeOfficeHours, totalHours);
