@@ -2,6 +2,8 @@ package com.pufi.scheduler.pilot;
 
 import com.google.ortools.sat.BoolVar;
 import com.google.ortools.sat.CpModel;
+import com.google.ortools.sat.Constraint;
+import com.pufi.scheduler.pilot.CpSatPlanner.ConflictRule;
 import com.google.ortools.sat.IntVar;
 import com.google.ortools.sat.LinearExpr;
 import com.google.ortools.sat.LinearExprBuilder;
@@ -12,6 +14,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,7 +36,10 @@ final class PlanningModel {
     private CpSatPlanner.StaffingShortage staffingShortage;
     private CpSatPlanner.FixedLimit fixedLimit;
 
-    PlanningModel(PlanningProblem problem) {
+    private final Map<ConflictRule, BoolVar> diagnosticAssumptions;
+
+    PlanningModel(PlanningProblem problem, boolean diagnostic) {
+        diagnosticAssumptions = diagnostic ? new EnumMap<>(ConflictRule.class) : null;
         this.problem = problem;
         dates = problem.month().atDay(1).datesUntil(problem.month().atEndOfMonth().plusDays(1)).toList();
         var employees = index(problem.employees(), Employee::id);
@@ -74,7 +80,7 @@ final class PlanningModel {
 
         fixedByEmployee = choices.values().stream().filter(choice -> problem.fixed().contains(choice.placement()))
                 .collect(Collectors.groupingBy(choice -> choice.placement().employeeId()));
-        constrainPairs(PlanningModel::cannotCoexist, new RuleProfile.Policy(RuleProfile.Mode.REQUIRED, 0), "overlap");
+        constrainPairs(PlanningModel::cannotCoexist, new RuleProfile.Policy(RuleProfile.Mode.REQUIRED, 0), "overlap", null);
     }
 
     private static boolean cannotCoexist(Choice first, Choice second) {
@@ -114,7 +120,26 @@ final class PlanningModel {
         return choices.values();
     }
 
-    void constrainPairs(BiPredicate<Choice, Choice> conflicts, RuleProfile.Policy policy, String rule) {
+    void guard(ConflictRule rule, Constraint constraint) {
+        if (diagnosticAssumptions == null || rule == null) return;
+        var active = diagnosticAssumptions.computeIfAbsent(rule, group -> {
+            var literal = model.newBoolVar(group.name());
+            model.addAssumption(literal);
+            return literal;
+        });
+        constraint.onlyEnforceIf(active);
+    }
+
+    boolean hasDiagnosticAssumptions() {
+        return !diagnosticAssumptions.isEmpty();
+    }
+
+    List<ConflictRule> conflictRules(List<Integer> indices) {
+        return diagnosticAssumptions.entrySet().stream().filter(entry -> indices.contains(entry.getValue().getIndex()))
+                .map(Map.Entry::getKey).toList();
+    }
+
+    void constrainPairs(BiPredicate<Choice, Choice> conflicts, RuleProfile.Policy policy, String name, ConflictRule rule) {
         if (policy.mode() == RuleProfile.Mode.OFF) return;
 
         Map<String, List<Choice>> byEmployee = choices.values().stream()
@@ -126,16 +151,16 @@ final class PlanningModel {
                     Choice second = employeeChoices.get(j);
                     if (conflicts.test(first, second)) {
                         Literal[] selected = {first.selected(), second.selected()};
-                        limitWithPenalty(selected, 1, 1, policy, rule);
+                        limitWithPenalty(selected, 1, 1, policy, name, rule);
                     }
                 }
             }
         }
     }
 
-    void limitWithPenalty(Literal[] terms, int limit, int maximumViolation, RuleProfile.Policy policy, String name) {
+    void limitWithPenalty(Literal[] terms, int limit, int maximumViolation, RuleProfile.Policy policy, String name, ConflictRule rule) {
         if (policy.mode() == RuleProfile.Mode.REQUIRED) {
-            model.addLessOrEqual(LinearExpr.sum(terms), limit);
+            guard(rule, model.addLessOrEqual(LinearExpr.sum(terms), limit));
         } else if (policy.mode() == RuleProfile.Mode.PREFERRED) {
             IntVar violation = model.newIntVar(0, maximumViolation, name);
             LinearExprBuilder expression = LinearExpr.newBuilder();

@@ -2,6 +2,7 @@ package com.pufi.scheduler.pilot;
 
 import com.google.ortools.sat.LinearArgument;
 import com.google.ortools.sat.LinearExpr;
+import com.pufi.scheduler.pilot.CpSatPlanner.ConflictRule;
 import com.pufi.scheduler.pilot.PlanningProblem.Placement;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -45,20 +46,20 @@ final class RestDaysRule implements SolverRule {
             }
             if (rule.weeklyMinimum() > 0) {
                 for (LocalDate week = firstWeek; week.isBefore(afterLastWeek); week = week.plusWeeks(1)) {
-                    requireRestDays(schedule, busy, week, week.plusWeeks(1), rule.weeklyMinimum());
+                    requireRestDays(schedule, busy, week, week.plusWeeks(1), rule.weeklyMinimum(), ConflictRule.WEEKLY_REST_DAYS);
                 }
             }
             if (rule.monthlyMinimum() > 0) {
-                requireRestDays(schedule, busy, monthStart, monthEnd, rule.monthlyMinimum());
+                requireRestDays(schedule, busy, monthStart, monthEnd, rule.monthlyMinimum(), ConflictRule.MONTHLY_REST_DAYS);
             }
         }
     }
 
     private void requireRestDays(PlanningModel schedule, Map<LocalDate, LinearArgument> busy,
-                                 LocalDate start, LocalDate end, int minimum) {
+                                 LocalDate start, LocalDate end, int minimum, ConflictRule rule) {
         var occupied = LinearExpr.newBuilder();
         start.datesUntil(end).forEach(day -> occupied.addTerm(busy.get(day), 1));
-        schedule.model.addLessOrEqual(occupied, ChronoUnit.DAYS.between(start, end) - minimum);
+        schedule.guard(rule, schedule.model.addLessOrEqual(occupied, ChronoUnit.DAYS.between(start, end) - minimum));
     }
 
     private LinearArgument busyDay(PlanningModel schedule, LocalDate day, ZoneId zone,

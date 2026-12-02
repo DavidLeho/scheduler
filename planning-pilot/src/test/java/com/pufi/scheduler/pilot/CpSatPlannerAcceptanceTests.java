@@ -728,6 +728,37 @@ class CpSatPlannerAcceptanceTests {
                 result.fixedLimit());
     }
 
+    @Test
+    void explainsInfeasibilityFromRulesThatAreFeasibleIndividually() {
+        var shift = new ShiftType("DAY", ShiftType.Kind.WORK, LocalTime.of(8, 0), LocalTime.of(16, 0),
+                0, 480, 0, ShiftType.Location.OFFICE, Set.of(ShiftType.Period.DAY));
+        var employee = new Employee("E01", Set.of("DAY"), false);
+        var month = YearMonth.of(2027, 2);
+        var off = new RuleProfile.Policy(RuleProfile.Mode.OFF, 0);
+        var rest = new RuleProfile.CalendarRest(off, 0, Set.of(), Set.of());
+
+        for (boolean staffing : List.of(true, false)) {
+            for (boolean restDays : List.of(true, false)) {
+                if (!staffing && !restDays) continue;
+                var profile = new RuleProfile("conflicting-rules", staffing
+                        ? Map.of(RuleProfile.DayType.HOLIDAY, Map.of(ShiftType.Period.DAY, 1)) : Map.of(),
+                        true, new RuleProfile.ElapsedRest(off, 0, Set.of()), rest,
+                        new RuleProfile.SundayRest(off, 0, false, false), Map.of(), Map.of(), null, null, null, null,
+                        null, null, Map.of(), restDays ? new RuleProfile.RestDays(0, 28, false, false) : null);
+                var result = planner.solveForCalendar(new PlanningProblem(month, ZoneId.of("Europe/Budapest"),
+                        profile, List.of(employee), List.of(shift), Set.of(month.atDay(1)), Set.of()), SOLVE_LIMIT, rest);
+                if (staffing && restDays) {
+                    assertInfeasible(result);
+                    assertEquals(List.of(CpSatPlanner.ConflictRule.STAFFING, CpSatPlanner.ConflictRule.MONTHLY_REST_DAYS),
+                            result.conflictRules());
+                } else {
+                    assertFeasible(result);
+                    assertTrue(result.conflictRules().isEmpty());
+                }
+            }
+        }
+    }
+
     private PlanningProblem load(String profileName) throws IOException {
         PilotData data = read("noc-month.json", PilotData.class);
         return new PlanningProblem(data.month(), data.zone(), read(profileName, RuleProfile.class), data.employees(),

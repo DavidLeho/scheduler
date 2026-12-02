@@ -1,5 +1,6 @@
 package com.pufi.scheduler.planning;
 
+import com.pufi.scheduler.pilot.CpSatPlanner.ConflictRule;
 import com.pufi.scheduler.pilot.CpSatPlanner.FixedLimitType;
 import com.pufi.scheduler.pilot.CpSatPlanner.StaffingShortage;
 import jakarta.servlet.http.HttpServletRequest;
@@ -7,6 +8,7 @@ import jakarta.servlet.http.HttpSession;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -66,7 +68,11 @@ public class SchedulePlanningController {
     private static String diagnosticMessage(TeamSchedulePlanningService.Preview preview) {
         if (preview.staffingShortage() != null) return shortageMessage(preview.staffingShortage());
         var fixed = preview.fixedLimit();
-        if (fixed == null) return null;
+        if (fixed == null) {
+            if (preview.conflictRules().isEmpty()) return null;
+            return "Érintett kötelező szabályok: " + preview.conflictRules().stream()
+                    .map(SchedulePlanningController::conflictRuleName).collect(Collectors.joining(", ")) + ".";
+        }
         var snapshot = preview.snapshot();
         String employee = snapshot.employees().get(Long.valueOf(fixed.employeeId()));
         if (fixed.type() == FixedLimitType.SHIFT_COUNT) {
@@ -76,6 +82,29 @@ public class SchedulePlanningController {
         }
         return "%s – rögzített készenlét: %s, a havi maximum %s."
                 .formatted(employee, durationText(fixed.used()), durationText(fixed.maximum()));
+    }
+
+    private static String conflictRuleName(ConflictRule rule) {
+        return switch (rule) {
+            case STAFFING -> "nappali vagy éjszakai létszámminimum";
+            case OFFICE_STAFFING -> "irodai létszámminimum";
+            case STANDBY_STAFFING -> "készenléti létszámminimum";
+            case SKILL_COVERAGE -> "készséglefedettség";
+            case MONTHLY_STANDBY -> "havi készenléti órakorlát";
+            case MONTHLY_WORK -> "havi munkaidőkeret";
+            case MONTHLY_SHIFT_COUNT -> "havi műszakdarab-korlát";
+            case OFFICE_SHARE -> "havi irodai arány";
+            case WEEKLY_WORK -> "heti munkaidő átlaga";
+            case WEEKLY_CONTINUOUS_REST -> "egybefüggő heti pihenő";
+            case WEEKLY_REST_DAYS -> "heti pihenőnapminimum";
+            case MONTHLY_REST_DAYS -> "havi pihenőnapminimum";
+            case ELAPSED_REST -> "műszakok közötti pihenő";
+            case CONSECUTIVE_REST -> "két egymást követő pihenő";
+            case MAXIMUM_SHIFT_DURATION -> "műszakhossz-korlát";
+            case AFTER_SHIFT_REST -> "műszak utáni pihenőnapok";
+            case MANDATORY_24_HOUR_REST -> "24 órás műszak utáni kötelező pihenő";
+            case SUNDAY_REST -> "szabad vasárnapok";
+        };
     }
 
     private static String durationText(long minutes) {

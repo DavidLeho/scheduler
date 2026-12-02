@@ -29,7 +29,7 @@ final class SundayRestRule implements SolverRule {
                 occupiedSundays.add(occupied);
             }
             schedule.limitWithPenalty(occupiedSundays.toArray(Literal[]::new), sundays.size() - rest.minimum(),
-                    rest.minimum(), rest.policy(), "sunday_rest");
+                    rest.minimum(), rest.policy(), "sunday_rest", CpSatPlanner.ConflictRule.SUNDAY_REST);
         }
     }
 

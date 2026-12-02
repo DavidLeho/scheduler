@@ -16,6 +16,6 @@ final class ElapsedRestRule implements SolverRule {
                     ? Duration.between(first.end(), second.start())
                     : Duration.between(second.end(), first.start());
             return gap.compareTo(Duration.ofMinutes(rest.minimumMinutes())) < 0;
-        }, rest.policy(), "elapsed_rest");
+        }, rest.policy(), "elapsed_rest", CpSatPlanner.ConflictRule.ELAPSED_REST);
     }
 }

@@ -382,7 +382,7 @@ An enabled weekly profile uses consecutive fixed-length periods of full calendar
 
 ### BR-039 — Explain a definite staffing shortage in the preview
 
-When the model proves a staffing shortage from eligibility and fixed assignments, the infeasible preview shows the earliest affected date, the day/night, office or standby requirement, the minimum, and an upper bound on the number of available employees. Other interactions between mandatory rules retain the general infeasibility message. An unknown solver result remains separate from an infeasible result.
+When the model proves a staffing shortage from eligibility and fixed assignments, the infeasible preview shows the earliest affected date, the day/night, office or standby requirement, the minimum, and an upper bound on the number of available employees. When no definite staffing shortage is available, the preview can use the fixed-cap check (BR-045) or identify a conflicting set of rule groups (BR-046). An unknown solver result remains separate from an infeasible result.
 
 **Example.** If the office minimum on February 1 is two and at most one employee can work in the office, the preview identifies the date, office rule and counts and keeps acceptance disabled.
 
@@ -435,6 +435,14 @@ When fixed assignments already exceed a monthly per-type count or standby-hour c
 **Example.** A worker with 28 fixed instances of a shift type and a cap of 27 sees both numbers beside the worker and shift type.
 
 **Source.** [MonthlyStandbyRule](src/main/java/com/pufi/scheduler/pilot/MonthlyStandbyRule.java), [ShiftLimitsRule](src/main/java/com/pufi/scheduler/pilot/ShiftLimitsRule.java) and [SchedulePlanningController](src/main/java/com/pufi/scheduler/planning/SchedulePlanningController.java). Solver and browser tests cover fixed rows, exact totals and blocked acceptance.
+
+### BR-046 — Explain interacting mandatory rule groups
+
+When a plan is infeasible and no direct staffing shortage or fixed monthly cap was found, a second, time-limited CP-SAT feasibility pass keeps the fixed assignments and identifies a sufficient set of conflicting hard-rule groups. The preview names these groups when available. It retains the general message if no diagnosed groups are available within the limit. The group set can be non-minimal. A feasible or unknown preview does not run this second pass.
+
+**Example.** A day staffing minimum and a monthly rest-day minimum that permits no work can each be feasible alone. Together they are infeasible, and the preview can list both requirements.
+
+**Source.** [CpSatPlanner](src/main/java/com/pufi/scheduler/pilot/CpSatPlanner.java) and [PlanningModel](src/main/java/com/pufi/scheduler/pilot/PlanningModel.java). Solver tests distinguish separately feasible rules from their conflict. The browser test verifies the localized explanation and disabled acceptance.
 
 ## Unresolved product questions
 

@@ -2,6 +2,7 @@ package com.pufi.scheduler.pilot;
 
 import com.google.ortools.sat.LinearExpr;
 import com.google.ortools.sat.Literal;
+import com.pufi.scheduler.pilot.CpSatPlanner.ConflictRule;
 import com.pufi.scheduler.pilot.CpSatPlanner.Coverage;
 import com.pufi.scheduler.pilot.PlanningModel.Choice;
 import com.pufi.scheduler.pilot.RuleProfile.DayType;
@@ -71,7 +72,13 @@ final class StaffingRule implements SolverRule {
                 covering.add(present);
             }
         }
-        schedule.model.addGreaterOrEqual(LinearExpr.sum(covering.toArray(Literal[]::new)), minimum);
+        var rule = switch (coverage) {
+            case DAY, NIGHT -> ConflictRule.STAFFING;
+            case OFFICE -> ConflictRule.OFFICE_STAFFING;
+            case STANDBY_DAY, STANDBY_NIGHT -> ConflictRule.STANDBY_STAFFING;
+            case SKILL, SKILL_DAY, SKILL_NIGHT -> ConflictRule.SKILL_COVERAGE;
+        };
+        schedule.guard(rule, schedule.model.addGreaterOrEqual(LinearExpr.sum(covering.toArray(Literal[]::new)), minimum));
     }
 
 }

@@ -24,7 +24,7 @@ final class OfficeShareRule implements SolverRule {
                 target.addTerm(choice.selected(), (long) credit * (share - rule.targetPercent()));
                 if (share == 0) bound += (long) credit * rule.targetPercent();
             }
-            schedule.model.addGreaterOrEqual(minimum, 0);
+            schedule.guard(CpSatPlanner.ConflictRule.OFFICE_SHARE, schedule.model.addGreaterOrEqual(minimum, 0));
             if (bound > 0) {
                 var shortfall = schedule.model.newIntVar(0, bound, "office_share_shortfall");
                 schedule.model.addGreaterOrEqual(target.addTerm(shortfall, 1), 0);

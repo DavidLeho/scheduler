@@ -2,6 +2,7 @@ package com.pufi.scheduler.pilot;
 
 import com.google.ortools.sat.LinearExpr;
 import com.google.ortools.sat.Literal;
+import com.pufi.scheduler.pilot.CpSatPlanner.ConflictRule;
 import java.time.Duration;
 import java.time.YearMonth;
 import java.util.Comparator;
@@ -29,7 +30,7 @@ final class ShiftLimitsRule implements SolverRule {
                     long minutes = Duration.between(choice.date().atTime(shift.start()),
                             choice.date().plusDays(shift.endDayOffset()).atTime(shift.end())).toMinutes();
                     if (inMonth(schedule, choice) && minutes > limits.maximumMinutes()) {
-                        schedule.model.addEquality(choice.selected(), 0);
+                        schedule.guard(ConflictRule.MAXIMUM_SHIFT_DURATION, schedule.model.addEquality(choice.selected(), 0));
                     }
                 }
             }
@@ -49,8 +50,8 @@ final class ShiftLimitsRule implements SolverRule {
             int cap = limits.get(code);
             long fixedCount = choices.stream().filter(choice -> schedule.problem.fixed().contains(choice.placement())).count();
             schedule.checkFixedLimit(CpSatPlanner.FixedLimitType.SHIFT_COUNT, employee, code, fixedCount, cap);
-            schedule.model.addLessOrEqual(LinearExpr.sum(choices.stream()
-                    .map(PlanningModel.Choice::selected).toArray(Literal[]::new)), cap);
+            schedule.guard(ConflictRule.MONTHLY_SHIFT_COUNT, schedule.model.addLessOrEqual(LinearExpr.sum(choices.stream()
+                    .map(PlanningModel.Choice::selected).toArray(Literal[]::new)), cap));
         }));
     }
 
@@ -71,8 +72,8 @@ final class ShiftLimitsRule implements SolverRule {
                     if (!before.isNegative() && before.plus(after).compareTo(minimum) < 0
                             && (inMonth(schedule, first) || inMonth(schedule, middle) || inMonth(schedule, last))) {
                         // An intervening selected shift would only shorten the adjacent gap.
-                        schedule.model.addLessOrEqual(LinearExpr.sum(
-                                new Literal[]{first.selected(), middle.selected(), last.selected()}), 2);
+                        schedule.guard(ConflictRule.CONSECUTIVE_REST, schedule.model.addLessOrEqual(LinearExpr.sum(
+                                new Literal[]{first.selected(), middle.selected(), last.selected()}), 2));
                     }
                 }
             }

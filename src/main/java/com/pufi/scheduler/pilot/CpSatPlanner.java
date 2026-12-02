@@ -28,20 +28,19 @@ public final class CpSatPlanner {
                          boolean minimizeAdditions) {
         if (timeLimit.isZero() || timeLimit.isNegative()) throw new IllegalArgumentException("Positive time limit required");
         Loader.loadNativeLibraries();
-        PlanningModel schedule = new PlanningModel(problem);
-        rules.forEach(rule -> rule.addTo(schedule));
-        if (manualRest != null) {
-            new CalendarRestRule().addTo(schedule, manualRest);
-        }
+        PlanningModel schedule = buildSchedule(problem, manualRest, false);
         schedule.setObjective(minimizeAdditions);
 
         CpSolver solver = new CpSolver();
         solver.getParameters().setMaxTimeInSeconds(timeLimit.toNanos() / 1_000_000_000.0);
         CpSolverStatus status = solver.solve(schedule.model);
         if (status != CpSolverStatus.OPTIMAL && status != CpSolverStatus.FEASIBLE) {
-            return new Result(status, List.of(), null,
-                    status == CpSolverStatus.INFEASIBLE ? schedule.staffingShortage() : null,
-                    status == CpSolverStatus.INFEASIBLE ? schedule.fixedLimit() : null);
+            boolean infeasible = status == CpSolverStatus.INFEASIBLE;
+            var shortage = infeasible ? schedule.staffingShortage() : null;
+            var fixed = infeasible ? schedule.fixedLimit() : null;
+            var conflicts = infeasible && shortage == null && fixed == null
+                    ? explainInfeasibility(problem, manualRest, timeLimit) : List.<ConflictRule>of();
+            return new Result(status, List.of(), null, shortage, fixed, conflicts);
         }
 
         List<PlanningProblem.Placement> placements = schedule.choices().stream()
@@ -51,7 +50,36 @@ public final class CpSatPlanner {
                         .thenComparing(PlanningProblem.Placement::employeeId)
                         .thenComparing(PlanningProblem.Placement::shiftCode))
                 .toList();
-        return new Result(status, placements, minimizeAdditions ? null : solver.objectiveValue(), null, null);
+        return new Result(status, placements, minimizeAdditions ? null : solver.objectiveValue(), null, null, List.of());
+    }
+
+    private PlanningModel buildSchedule(PlanningProblem problem, RuleProfile.CalendarRest manualRest, boolean diagnostic) {
+        PlanningModel schedule = new PlanningModel(problem, diagnostic);
+        rules.forEach(rule -> rule.addTo(schedule));
+        if (manualRest != null) {
+            new CalendarRestRule().addTo(schedule, manualRest, ConflictRule.MANDATORY_24_HOUR_REST);
+        }
+        return schedule;
+    }
+
+    private List<ConflictRule> explainInfeasibility(PlanningProblem problem, RuleProfile.CalendarRest manualRest,
+                                                    Duration timeLimit) {
+        var diagnostic = buildSchedule(problem, manualRest, true);
+        if (!diagnostic.hasDiagnosticAssumptions()) return List.of();
+
+        // Ask CP-SAT for a sufficient set of conflicting hard-rule groups without optimizing the roster.
+        var solver = new CpSolver();
+        solver.getParameters().setNumWorkers(1);
+        solver.getParameters().setMaxTimeInSeconds(Math.min(1.0, timeLimit.toNanos() / 1_000_000_000.0));
+        return solver.solve(diagnostic.model) == CpSolverStatus.INFEASIBLE
+                ? diagnostic.conflictRules(solver.sufficientAssumptionsForInfeasibility()) : List.of();
+    }
+
+    public enum ConflictRule {
+        STAFFING, OFFICE_STAFFING, STANDBY_STAFFING, SKILL_COVERAGE, MONTHLY_STANDBY, MONTHLY_WORK,
+        MONTHLY_SHIFT_COUNT, OFFICE_SHARE, WEEKLY_WORK, WEEKLY_CONTINUOUS_REST, WEEKLY_REST_DAYS,
+        MONTHLY_REST_DAYS, ELAPSED_REST, CONSECUTIVE_REST, MAXIMUM_SHIFT_DURATION,
+        AFTER_SHIFT_REST, MANDATORY_24_HOUR_REST, SUNDAY_REST
     }
 
     public enum Coverage { DAY, NIGHT, OFFICE, STANDBY_DAY, STANDBY_NIGHT, SKILL, SKILL_DAY, SKILL_NIGHT }
@@ -67,5 +95,5 @@ public final class CpSatPlanner {
     public record FixedLimit(FixedLimitType type, String employeeId, String shiftCode, long used, int maximum) {}
 
     public record Result(CpSolverStatus status, List<PlanningProblem.Placement> placements, Double penalty,
-                         StaffingShortage staffingShortage, FixedLimit fixedLimit) {}
+                         StaffingShortage staffingShortage, FixedLimit fixedLimit, List<ConflictRule> conflictRules) {}
 }

@@ -199,4 +199,5 @@ test('BR-028/029 plans for the selected team, preserves manual entries and repor
   await expect(dialog.getByRole('status')).toContainText('nincs megoldás');
   await expect(accept).toBeDisabled();
   expect(await assignments(request)).toEqual(saved);
+  await expect(dialog.getByRole('status')).toContainText('Érintett kötelező szabályok: havi pihenőnapminimum.');
 });

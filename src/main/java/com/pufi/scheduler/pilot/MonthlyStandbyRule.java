@@ -22,7 +22,7 @@ final class MonthlyStandbyRule implements SolverRule {
                 if (schedule.problem.fixed().contains(choice.placement())) fixedMinutes += duration;
             }
             schedule.checkFixedLimit(CpSatPlanner.FixedLimitType.STANDBY_MINUTES, employee.id(), null, fixedMinutes, limit);
-            schedule.model.addLessOrEqual(minutes, limit);
+            schedule.guard(CpSatPlanner.ConflictRule.MONTHLY_STANDBY, schedule.model.addLessOrEqual(minutes, limit));
         }
     }
 }

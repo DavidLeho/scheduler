@@ -3,6 +3,7 @@ package com.pufi.scheduler.pilot;
 import com.google.ortools.sat.BoolVar;
 import com.google.ortools.sat.LinearExpr;
 import com.google.ortools.sat.Literal;
+import com.pufi.scheduler.pilot.CpSatPlanner.ConflictRule;
 import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
@@ -55,8 +56,8 @@ final class WeeklyLimitsRule implements SolverRule {
                         && schedule.dates.contains(choice.date()) && choice.shift().kind() == ShiftType.Kind.WORK)
                 .forEach(choice -> workload.addTerm(choice.selected(), 7L * choice.shift().creditedMinutes()));
         // Compare exactly with the average over calendar days, including partial weeks.
-        schedule.model.addLessOrEqual(workload,
-                averageMinutes * ChronoUnit.DAYS.between(periodStart, periodEnd) - fixedOtherMonths * 7);
+        schedule.guard(ConflictRule.WEEKLY_WORK, schedule.model.addLessOrEqual(workload,
+                averageMinutes * ChronoUnit.DAYS.between(periodStart, periodEnd) - fixedOtherMonths * 7));
     }
 
     private void enforceRest(PlanningModel schedule, String employeeId, LocalDate periodStart, LocalDate monthStart,
@@ -96,7 +97,8 @@ final class WeeklyLimitsRule implements SolverRule {
             }
         }
         if (completeWeeks > 0) {
-            schedule.model.addGreaterOrEqual(average, (long) settings.averageRestMinutes() * completeWeeks);
+            schedule.guard(ConflictRule.WEEKLY_CONTINUOUS_REST,
+                    schedule.model.addGreaterOrEqual(average, (long) settings.averageRestMinutes() * completeWeeks));
         }
     }
 
@@ -132,7 +134,8 @@ final class WeeklyLimitsRule implements SolverRule {
             length.addTerm(selected, gap.getValue());
             options.add(selected);
         }
-        schedule.model.addEquality(LinearExpr.sum(options.toArray(Literal[]::new)), 1);
+        schedule.guard(ConflictRule.WEEKLY_CONTINUOUS_REST,
+                schedule.model.addEquality(LinearExpr.sum(options.toArray(Literal[]::new)), 1));
         return length.build();
     }
 
