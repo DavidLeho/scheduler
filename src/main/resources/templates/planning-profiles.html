@@ -111,6 +111,12 @@
       </div>
     </fieldset>
     <fieldset class="manage-editor-group">
+      <legend>Havi készenléti órakorlát</legend>
+      <label>Maximum órában<input type="number" name="monthlyStandbyLimitHours" min="0" max="1000"
+                                  th:value="${rules == null ? null : rules.monthlyStandbyLimitHours()}"></label>
+      <p class="manage-editor-wide">Üres mező esetén nincs korlát. A nulla érték kizárja a pozitív készenléti órákat.</p>
+    </fieldset>
+    <fieldset class="manage-editor-group">
       <legend>Műszakok közötti pihenő (kötelező)</legend>
         <label>Minimum percben<input type="number" name="elapsedRestMinutes" min="0" max="1440" th:value="${rules == null ? null : rules.elapsedRestMinutes()}"></label>
     </fieldset>

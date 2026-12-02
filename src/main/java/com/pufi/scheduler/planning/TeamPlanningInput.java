@@ -38,7 +38,8 @@ final class TeamPlanningInput {
                         settings.vacationCountsAsSundayRest()),
                 Map.of(DayType.WEEKDAY, value(settings.weekdayOffice()),
                         DayType.WEEKEND, value(settings.weekendOffice()),
-                        DayType.HOLIDAY, value(settings.holidayOffice())), standbyCoverage(profile));
+                        DayType.HOLIDAY, value(settings.holidayOffice())), standbyCoverage(profile),
+                settings.monthlyStandbyLimitHours() == null ? null : settings.monthlyStandbyLimitHours() * 60);
     }
 
     private static Map<DayType, RuleProfile.StandbyCoverage> standbyCoverage(TeamRuleProfile profile) {

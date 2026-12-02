@@ -20,6 +20,7 @@ test('saves and edits the rules of a team profile', async ({ management, page, t
   await newProfile.getByLabel('Irodai minimum hétköznap').fill('2');
   await newProfile.getByLabel('Irodai minimum hétvégén').fill('1');
   await newProfile.getByLabel('Irodai minimum ünnepnapon').fill('0');
+  await newProfile.getByRole('group', { name: 'Havi készenléti órakorlát' }).getByLabel('Maximum órában').fill('48');
   const standby = newProfile.getByRole('group', { name: 'Készenléti minimum hétköznap' });
   await standby.getByLabel('Nappal').fill('1');
   await standby.getByLabel(shift, { exact: true }).check();
@@ -36,6 +37,7 @@ test('saves and edits the rules of a team profile', async ({ management, page, t
   await expect(editor.getByLabel('Irodai minimum hétköznap')).toHaveValue('2');
   await expect(editor.getByLabel('Irodai minimum hétvégén')).toHaveValue('1');
   await expect(editor.getByLabel('Irodai minimum ünnepnapon')).toHaveValue('0');
+  await expect(editor.getByRole('group', { name: 'Havi készenléti órakorlát' }).getByLabel('Maximum órában')).toHaveValue('48');
   const savedStandby = editor.getByRole('group', { name: 'Készenléti minimum hétköznap' });
   await expect(savedStandby.getByLabel('Nappal')).toHaveValue('1');
   await expect(savedStandby.getByLabel(shift, { exact: true })).toBeChecked();

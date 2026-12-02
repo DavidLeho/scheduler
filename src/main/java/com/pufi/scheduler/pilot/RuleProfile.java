@@ -7,7 +7,15 @@ import java.util.Set;
 public record RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>> staffingMinimums,
                           boolean holidayOverridesWeekend, ElapsedRest elapsedRest, CalendarRest calendarRest,
                           SundayRest sundayRest, Map<DayType, Integer> officeMinimums,
-                          Map<DayType, StandbyCoverage> standbyCoverage) {
+                          Map<DayType, StandbyCoverage> standbyCoverage, Integer monthlyStandbyLimitMinutes) {
+
+    public RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>> staffingMinimums,
+                       boolean holidayOverridesWeekend, ElapsedRest elapsedRest, CalendarRest calendarRest,
+                       SundayRest sundayRest, Map<DayType, Integer> officeMinimums,
+                       Map<DayType, StandbyCoverage> standbyCoverage) {
+        this(id, staffingMinimums, holidayOverridesWeekend, elapsedRest, calendarRest, sundayRest, officeMinimums,
+                standbyCoverage, null);
+    }
 
     public RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>> staffingMinimums,
                        boolean holidayOverridesWeekend, ElapsedRest elapsedRest, CalendarRest calendarRest,
@@ -34,6 +42,9 @@ public record RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>
             throw new IllegalArgumentException("Office minimums cannot be negative");
         }
         standbyCoverage = standbyCoverage == null ? Map.of() : Map.copyOf(standbyCoverage);
+        if (monthlyStandbyLimitMinutes != null && monthlyStandbyLimitMinutes < 0) {
+            throw new IllegalArgumentException("The monthly standby limit cannot be negative");
+        }
         Objects.requireNonNull(elapsedRest);
         Objects.requireNonNull(calendarRest);
         Objects.requireNonNull(sundayRest);

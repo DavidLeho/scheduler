@@ -286,6 +286,36 @@ class CpSatPlannerAcceptanceTests {
                 List.of(ineligible), types, holidays, Set.of()), SOLVE_LIMIT, calendarOff));
     }
 
+    @Test
+    void monthlyStandbyLimitIncludesFixedRowsAndExcludesAdjacentMonths() {
+        var weekday = RuleProfile.DayType.WEEKDAY;
+        var day = ShiftType.Period.DAY;
+        var standby = new ShiftType("ON", ShiftType.Kind.STANDBY, LocalTime.of(8, 0), LocalTime.of(20, 0),
+                0, 0, 720, ShiftType.Location.NONE, Set.of(day));
+        var employee = new Employee("E01", Set.of("ON"), true);
+        var off = new RuleProfile.Policy(RuleProfile.Mode.OFF, 0);
+        var calendarOff = new RuleProfile.CalendarRest(off, 0, Set.of(), Set.of());
+        var fixed = new Placement("E01", date(1), "ON");
+        var prior = new Placement("E01", LocalDate.of(2027, 1, 31), "ON");
+        // February 2027 has twenty weekdays with one required standby each.
+        for (int cap : List.of(20 * 720 - 1, 20 * 720)) {
+            var profile = new RuleProfile("standby-limit", Map.of(), true,
+                    new RuleProfile.ElapsedRest(off, 0, Set.of()), calendarOff,
+                    new RuleProfile.SundayRest(off, 0, false, false), Map.of(),
+                    Map.of(weekday, new RuleProfile.StandbyCoverage(Map.of(day, 1), Set.of("ON"))), cap);
+            var problem = new PlanningProblem(YearMonth.of(2027, 2), ZoneId.of("Europe/Budapest"), profile,
+                    List.of(employee), List.of(standby), Set.of(), Set.of(fixed, prior));
+            var result = planner.solveForCalendar(problem, SOLVE_LIMIT, calendarOff);
+            if (cap < 20 * 720) {
+                assertInfeasible(result);
+            } else {
+                assertFeasible(result);
+                assertEquals(20, result.placements().size());
+                assertTrue(result.placements().contains(fixed));
+            }
+        }
+    }
+
     private PlanningProblem load(String profileName) throws IOException {
         PilotData data = read("noc-month.json", PilotData.class);
         return new PlanningProblem(data.month(), data.zone(), read(profileName, RuleProfile.class), data.employees(),

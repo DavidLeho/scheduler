@@ -316,6 +316,14 @@ The profile can require separate day and night standby coverage for weekdays, we
 
 **Automated coverage.** The solver acceptance suite exercises fixed standby, both periods, day-type configuration and infeasible coverage without eligible employees. The profile browser test verifies the minimum and selected standby type persist.
 
+### BR-031 — Monthly standby limit
+
+A team profile can cap each employee's standby hours for the month being planned. Fixed and proposed standby use the configured standby minutes of their shift types. The entire shift is charged to its roster date, and adjacent months are excluded from this total. An empty field disables the limit. A value of zero permits only zero credited standby minutes.
+
+**Example.** A cap of 48 hours permits two 24-hour standby shifts. If fixed standby already uses 48 hours, the solver cannot allocate any additional positive standby hours to that employee.
+
+**Source.** [MonthlyStandbyRule](src/main/java/com/pufi/scheduler/pilot/MonthlyStandbyRule.java). The solver acceptance tests verify the exact limit, a one-minute excess and adjacent-month exclusion. The profile browser test verifies persistence.
+
 ## Unresolved product questions
 
 - The stored vacation allocation and selected-month balance do not establish an annual accounting policy. Carryover, cross-month deduction and approval requirements need a product decision.
