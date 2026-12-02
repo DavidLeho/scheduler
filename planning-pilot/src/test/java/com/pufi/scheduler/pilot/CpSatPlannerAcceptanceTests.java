@@ -574,6 +574,40 @@ class CpSatPlannerAcceptanceTests {
         }
     }
 
+    @Test
+    void standbyWorkloadBalancesMinutesAmongEligibleEmployeesWithoutAddingExtraShifts() {
+        var shortStandby = new ShiftType("SHORT", ShiftType.Kind.STANDBY, LocalTime.of(8, 0), LocalTime.of(12, 0),
+                0, 0, 240, ShiftType.Location.NONE, Set.of(ShiftType.Period.DAY));
+        var longStandby = new ShiftType("LONG", ShiftType.Kind.STANDBY, LocalTime.of(8, 0), LocalTime.of(16, 0),
+                0, 0, 480, ShiftType.Location.NONE, Set.of());
+        var excludedType = new ShiftType("EXCLUDED", ShiftType.Kind.STANDBY, LocalTime.of(8, 0), LocalTime.of(12, 0),
+                0, 0, 240, ShiftType.Location.NONE, Set.of());
+        var off = new RuleProfile.Policy(RuleProfile.Mode.OFF, 0);
+        var rest = new RuleProfile.CalendarRest(off, 0, Set.of(), Set.of());
+        var holidayStandby = new RuleProfile.StandbyCoverage(Map.of(ShiftType.Period.DAY, 1), Set.of("SHORT"));
+        var profile = new RuleProfile("standby-balance", Map.of(), true,
+                new RuleProfile.ElapsedRest(off, 0, Set.of()), rest,
+                new RuleProfile.SundayRest(off, 0, false, false), Map.of(),
+                Map.of(RuleProfile.DayType.HOLIDAY, holidayStandby), 720, null,
+                new RuleProfile.ShiftLimits(null, null, Map.of("EXCLUDED", 0)), null,
+                new RuleProfile.WorkloadBalance(0, 0, null, 2));
+        var month = YearMonth.of(2027, 2);
+        var fixed = new Placement("E01", month.atDay(1), "LONG");
+        var prior = new Placement("E02", month.atDay(1).minusDays(1), "LONG");
+        var problem = new PlanningProblem(month, ZoneId.of("Europe/Budapest"), profile,
+                List.of(new Employee("E01", Set.of("SHORT", "LONG"), true),
+                        new Employee("E02", Set.of("SHORT", "LONG"), true),
+                        new Employee("E03", Set.of("SHORT"), false),
+                        new Employee("E04", Set.of(), true),
+                        new Employee("E05", Set.of("EXCLUDED"), true)),
+                List.of(shortStandby, longStandby, excludedType), Set.of(month.atDay(2), month.atDay(3)),
+                Set.of(fixed, prior));
+        var result = planner.solveForCalendar(problem, SOLVE_LIMIT, rest);
+        assertEquals(CpSolverStatus.OPTIMAL, result.status());
+        assertEquals(Set.of(fixed, new Placement("E02", month.atDay(2), "SHORT"),
+                new Placement("E02", month.atDay(3), "SHORT")), Set.copyOf(result.placements()));
+    }
+
     private PlanningProblem load(String profileName) throws IOException {
         PilotData data = read("noc-month.json", PilotData.class);
         return new PlanningProblem(data.month(), data.zone(), read(profileName, RuleProfile.class), data.employees(),

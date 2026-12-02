@@ -199,7 +199,9 @@
                                 th:value="${rules == null ? null : rules.workBalanceHoursWeight()}"></label>
       <label>Műszakdarabszám súlya<input type="number" name="workBalanceShiftWeight" min="0" max="1000"
                                      th:value="${rules == null ? null : rules.workBalanceShiftWeight()}"></label>
-      <p class="manage-editor-wide">Az üres vagy nulla súly kikapcsolja az adott szempontot. Munkaidőnél a különbséget percben méri a motor.</p>
+      <label>Készenléti órák súlya<input type="number" name="standbyBalanceHoursWeight" min="0" max="1000"
+                                      th:value="${rules == null ? null : rules.standbyBalanceHoursWeight()}"></label>
+      <p class="manage-editor-wide">Az üres vagy nulla súly kikapcsolja az adott szempontot. A munkaidő és a készenlét külön számít, percben.</p>
     </fieldset>
     <fieldset class="manage-editor-group">
       <legend>Többhavi hétvégi terhelés</legend>

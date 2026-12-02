@@ -396,6 +396,14 @@ A team profile can set a required monthly maximum per employee for each normal o
 
 **Source.** [ShiftLimitsRule](src/main/java/com/pufi/scheduler/pilot/ShiftLimitsRule.java) and [TeamRuleProfile](src/main/java/com/pufi/scheduler/planning/TeamRuleProfile.java). Acceptance tests cover the exact limit, adjacent months, independent types, per-person allocation and preservation when existing shifts exceed a limit.
 
+### BR-041 — Monthly standby workload balance
+
+The team profile can weight the difference between the highest and lowest standby workload among eligible employees. The solver measures configured standby minutes from fixed and proposed rows on roster dates in the planning month. Employees must have standby permission and a usable positive-hour standby type in that month. This preference breaks ties between plans with the same primary penalties and number of additions. An empty field or zero disables it.
+
+**Example.** If one of two eligible employees already has eight standby hours and two four-hour standbys remain, giving both new shifts to the other employee brings them to eight hours each, if all required rules allow it.
+
+**Source.** [WorkloadBalanceRule](src/main/java/com/pufi/scheduler/pilot/WorkloadBalanceRule.java). The solver acceptance test verifies balance by hours, eligibility, fixed work, exclusion of adjacent months and the number of additions. The browser test verifies the weight can be saved and cleared.
+
 ## Unresolved product questions
 
 - The stored vacation allocation and selected-month balance do not establish an annual accounting policy. Carryover, cross-month deduction and approval requirements need a product decision.

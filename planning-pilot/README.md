@@ -47,4 +47,4 @@ Each solver rule has its own class and receives the common model. To extend the 
 
 The acceptance tests generate with both profiles and check staffing, occupancy, fixed inputs, cross-month context, eligibility, the difference between required and preferred rules, and infeasible cases. Callers must feed the fixed placements on both sides of the month that affect their configured rest rules.
 
-Standby workload balancing remains outside this milestone. The prototype does not establish compliance with the complete requirements.
+The engine supports a separate monthly standby balance objective weighted by profile. This objective ranks otherwise equally sized proposals by the spread in credited standby minutes among eligible employees.

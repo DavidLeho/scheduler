@@ -2,12 +2,13 @@ package com.pufi.scheduler.pilot;
 
 import com.google.ortools.sat.IntVar;
 import com.google.ortools.sat.LinearExpr;
+import com.pufi.scheduler.pilot.PlanningProblem.Employee;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
-import java.util.List;
 import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
 
@@ -18,6 +19,11 @@ final class WorkloadBalanceRule implements SolverRule {
         var balance = schedule.problem.profile().workloadBalance();
         if (balance == null || schedule.problem.employees().size() < 2) return;
 
+        if (balance.standbyHoursWeight() > 0) {
+            addStandbyBalance(schedule, balance.standbyHoursWeight());
+        }
+        if (balance.hoursWeight() == 0 && balance.shiftsWeight() == 0 && balance.weekend() == null) return;
+
         var byEmployee = schedule.choices().stream()
                 .filter(choice -> choice.shift().kind() == ShiftType.Kind.WORK && schedule.dates.contains(choice.date()))
                 .collect(Collectors.groupingBy(choice -> choice.placement().employeeId()));
@@ -25,14 +31,39 @@ final class WorkloadBalanceRule implements SolverRule {
         long maxMinutes = schedule.problem.shiftTypes().stream().filter(shift -> shift.kind() == ShiftType.Kind.WORK)
                 .mapToInt(ShiftType::creditedMinutes).max().orElse(0);
         if (balance.hoursWeight() > 0) {
-            addWorkloadSpread(schedule, byEmployee, Map.of(), days * maxMinutes, balance.hoursWeight(), ShiftType::creditedMinutes);
+            addWorkloadSpread(schedule, schedule.problem.employees(), byEmployee, Map.of(), days * maxMinutes,
+                    balance.hoursWeight(), ShiftType::creditedMinutes);
         }
         if (balance.shiftsWeight() > 0) {
-            addWorkloadSpread(schedule, byEmployee, Map.of(), days, balance.shiftsWeight(), shift -> 1);
+            addWorkloadSpread(schedule, schedule.problem.employees(), byEmployee, Map.of(), days, balance.shiftsWeight(), shift -> 1);
         }
         if (balance.weekend() != null) {
             addWeekendBalance(schedule, byEmployee, maxMinutes, balance.weekend());
         }
+    }
+
+    private void addStandbyBalance(PlanningModel schedule, int weight) {
+        var profile = schedule.problem.profile();
+        int cap = profile.monthlyStandbyLimitMinutes() == null ? Integer.MAX_VALUE : profile.monthlyStandbyLimitMinutes();
+        var typeCaps = profile.shiftLimits().monthlyCounts();
+        var standby = schedule.choices().stream()
+                .filter(choice -> schedule.dates.contains(choice.date()) && choice.standby()
+                        && choice.shift().standbyMinutes() > 0 && choice.shift().standbyMinutes() <= cap
+                        && typeCaps.getOrDefault(choice.shift().code(), 1) > 0)
+                .collect(Collectors.groupingBy(choice -> choice.placement().employeeId()));
+
+        // Employees without a usable standby type must not contribute an artificial zero to the spread.
+        var eligible = schedule.problem.employees().stream()
+                .filter(Employee::standbyEligible)
+                .filter(employee -> standby.getOrDefault(employee.id(), List.of()).stream()
+                        .anyMatch(choice -> employee.canWork(choice.shift())))
+                .toList();
+        if (eligible.size() < 2) return;
+
+        long maxMinutes = standby.values().stream().flatMap(List::stream)
+                .mapToInt(choice -> choice.shift().standbyMinutes()).max().orElse(0);
+        addWorkloadSpread(schedule, eligible, standby, Map.of(), schedule.dates.size() * maxMinutes,
+                weight, ShiftType::standbyMinutes);
     }
 
     private void addWeekendBalance(PlanningModel schedule, Map<String, List<PlanningModel.Choice>> current,
@@ -52,11 +83,12 @@ final class WorkloadBalanceRule implements SolverRule {
         if (weekend.hoursWeight() > 0) {
             var minutes = history.entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey, entry ->
                     entry.getValue().stream().mapToLong(row -> catalog.get(row.shiftCode()).creditedMinutes()).sum()));
-            addWorkloadSpread(schedule, upcoming, minutes, days * maxMinutes, weekend.hoursWeight(), ShiftType::creditedMinutes);
+            addWorkloadSpread(schedule, schedule.problem.employees(), upcoming, minutes, days * maxMinutes,
+                    weekend.hoursWeight(), ShiftType::creditedMinutes);
         }
         if (weekend.shiftsWeight() > 0) {
             var counts = history.entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey, entry -> (long) entry.getValue().size()));
-            addWorkloadSpread(schedule, upcoming, counts, days, weekend.shiftsWeight(), shift -> 1);
+            addWorkloadSpread(schedule, schedule.problem.employees(), upcoming, counts, days, weekend.shiftsWeight(), shift -> 1);
         }
     }
 
@@ -64,12 +96,13 @@ final class WorkloadBalanceRule implements SolverRule {
         return date.getDayOfWeek() == DayOfWeek.SATURDAY || date.getDayOfWeek() == DayOfWeek.SUNDAY;
     }
 
-    private void addWorkloadSpread(PlanningModel schedule, Map<String, List<PlanningModel.Choice>> byEmployee,
+    private void addWorkloadSpread(PlanningModel schedule, List<Employee> employees,
+                                   Map<String, List<PlanningModel.Choice>> byEmployee,
                                    Map<String, Long> history, long maximumAddition, int weight,
                                    ToIntFunction<ShiftType> units) {
         long bound = maximumAddition + history.values().stream().mapToLong(Long::longValue).max().orElse(0);
         List<IntVar> totals = new ArrayList<>();
-        for (var employee : schedule.problem.employees()) {
+        for (Employee employee : employees) {
             var expression = LinearExpr.newBuilder();
             for (var choice : byEmployee.getOrDefault(employee.id(), List.of())) {
                 expression.addTerm(choice.selected(), units.applyAsInt(choice.shift()));

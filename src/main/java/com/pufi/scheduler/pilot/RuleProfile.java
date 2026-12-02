@@ -127,13 +127,17 @@ public record RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>
         }
     }
 
-    public record WorkloadBalance(int hoursWeight, int shiftsWeight, WeekendBalance weekend) {
+    public record WorkloadBalance(int hoursWeight, int shiftsWeight, WeekendBalance weekend, int standbyHoursWeight) {
+        public WorkloadBalance(int hoursWeight, int shiftsWeight, WeekendBalance weekend) {
+            this(hoursWeight, shiftsWeight, weekend, 0);
+        }
+
         public WorkloadBalance(int hoursWeight, int shiftsWeight) {
             this(hoursWeight, shiftsWeight, null);
         }
 
         public WorkloadBalance {
-            if (hoursWeight < 0 || shiftsWeight < 0) {
+            if (hoursWeight < 0 || shiftsWeight < 0 || standbyHoursWeight < 0) {
                 throw new IllegalArgumentException("Workload fairness weights cannot be negative");
             }
         }

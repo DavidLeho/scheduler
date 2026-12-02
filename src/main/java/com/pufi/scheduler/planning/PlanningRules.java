@@ -23,7 +23,7 @@ public record PlanningRules(Integer weekdayDay, Integer weekdayNight, Integer we
                             Integer monthlyWorkShortfallHours, Integer monthlyWorkExcessHours,
                             Integer maximumShiftHours, Integer consecutiveRestMinimumHours,
                             Integer officeTargetPercent, Integer officeTolerancePoints,
-                            Integer workBalanceHoursWeight, Integer workBalanceShiftWeight,
+                            Integer workBalanceHoursWeight, Integer workBalanceShiftWeight, Integer standbyBalanceHoursWeight,
                             Integer weekendBalanceMonths, Integer weekendBalanceHoursWeight,
                             Integer weekendBalanceShiftWeight,
                             Integer weeklyReferenceMonths, Integer averageWeeklyWorkHours,
@@ -57,6 +57,7 @@ public record PlanningRules(Integer weekdayDay, Integer weekdayNight, Integer we
                 && (officeTargetPercent == null ? officeTolerancePoints == null
                         : officeTargetPercent > 0 && officeTargetPercent <= 100 && within(officeTolerancePoints, officeTargetPercent))
                 && within(workBalanceHoursWeight, 1000) && within(workBalanceShiftWeight, 1000)
+                && within(standbyBalanceHoursWeight, 1000)
                 && (weekendBalanceMonths == null || weekendBalanceMonths >= 1 && weekendBalanceMonths <= 12)
                 && within(weekendBalanceHoursWeight, 1000) && within(weekendBalanceShiftWeight, 1000)
                 && (weekendBalanceMonths != null || !positive(weekendBalanceHoursWeight) && !positive(weekendBalanceShiftWeight))

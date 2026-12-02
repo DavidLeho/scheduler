@@ -48,7 +48,8 @@ final class TeamPlanningInput {
                 settings.officeTargetPercent() == null ? null : new RuleProfile.OfficeShare(
                         settings.officeTargetPercent(), value(settings.officeTolerancePoints())),
                 new RuleProfile.WorkloadBalance(value(settings.workBalanceHoursWeight()),
-                        value(settings.workBalanceShiftWeight()), weekendBalance(settings)), weeklyLimits(settings));
+                        value(settings.workBalanceShiftWeight()), weekendBalance(settings),
+                        value(settings.standbyBalanceHoursWeight())), weeklyLimits(settings));
     }
 
     private static Map<String, Integer> monthlyShiftLimits(TeamRuleProfile profile) {
