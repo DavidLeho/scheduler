@@ -12,6 +12,12 @@ From the Scheduler repository root:
 
 On macOS or Linux, use `./mvnw -f planning-pilot/pom.xml test`. The first run downloads OR-Tools and its platform dependencies. Windows prerequisites are described in the [OR-Tools Maven instructions](https://developers.google.com/optimization/install/java/pkg_windows).
 
+## Combined calendar-profile trial
+
+Run `.\mvnw.cmd -f planning-pilot/pom.xml -Dtest=CombinedPlanningAcceptanceTests test` from the repository root. The test applies the calendar solver's five-second limit to six synthetic workers and a partially fixed 28-day roster. It activates day and night staffing, office minimums and share, standby coverage and hours, monthly and weekly work/rest limits, Sunday rest, shift duration, both workload preferences and the mandatory 24-hour recovery rule. A separate case adds conflicting standby two dates after a fixed shift from the previous month and expects infeasibility.
+
+In the initial verified run, the combined profile produced an optimal result with 81 kept rows and seven additions. The scenario starts with four gaps. The monthly hours objective can add work beyond those gaps within the configured bounds. A standby shift flagged for a staffing period contributes to that general staffing count as well as standby coverage. The trial uses a general night minimum of two and an independent standby night minimum of one, then verifies at least one normal night worker on each date.
+
 ## Inputs and profiles
 
 - [Synthetic February 2027](src/test/resources/noc-month.json) supplies synthetic employees, eligible shift types, standby eligibility, local shift times, a fixed vacation, a synthetic holiday overlapping a weekend and work fixed before the month.
