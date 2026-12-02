@@ -364,6 +364,14 @@ The profile can set independent weights for credited work minutes and the number
 
 **Source.** [WorkloadBalanceRule](src/main/java/com/pufi/scheduler/pilot/WorkloadBalanceRule.java). The solver acceptance test verifies redistribution, fixed work preservation and the number of additions.
 
+### BR-037 — Multi-month weekend workload balance
+
+The team profile selects the number of months, including the planning month, and weights for normal Saturday and Sunday work minutes and shifts. Previously saved weekend work contributes fixed totals for current team members. The solver prefers to reduce the differences between team members without increasing the number of new assignments for this preference. Blank or zero weights disable the corresponding preference.
+
+**Example.** If one of two eligible employees already worked two weekend shifts in the prior month, splitting eight new weekend shifts as three and five gives both five across the two months.
+
+**Source.** [WorkloadBalanceRule](src/main/java/com/pufi/scheduler/pilot/WorkloadBalanceRule.java). Solver tests distinguish eligible history from work outside the lookback and from a weekday. The profile browser test verifies the window and weights.
+
 ## Unresolved product questions
 
 - The stored vacation allocation and selected-month balance do not establish an annual accounting policy. Carryover, cross-month deduction and approval requirements need a product decision.

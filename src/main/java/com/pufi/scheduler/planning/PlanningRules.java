@@ -21,7 +21,9 @@ public record PlanningRules(Integer weekdayDay, Integer weekdayNight, Integer we
                             Integer monthlyWorkShortfallHours, Integer monthlyWorkExcessHours,
                             Integer maximumShiftHours, Integer consecutiveRestMinimumHours,
                             Integer officeTargetPercent, Integer officeTolerancePoints,
-                            Integer workBalanceHoursWeight, Integer workBalanceShiftWeight) {
+                            Integer workBalanceHoursWeight, Integer workBalanceShiftWeight,
+                            Integer weekendBalanceMonths, Integer weekendBalanceHoursWeight,
+                            Integer weekendBalanceShiftWeight) {
     public enum Mode { OFF, REQUIRED, PREFERRED }
 
     public PlanningRules {
@@ -48,9 +50,16 @@ public record PlanningRules(Integer weekdayDay, Integer weekdayNight, Integer we
                 && (officeTargetPercent == null ? officeTolerancePoints == null
                         : officeTargetPercent > 0 && officeTargetPercent <= 100 && within(officeTolerancePoints, officeTargetPercent))
                 && within(workBalanceHoursWeight, 1000) && within(workBalanceShiftWeight, 1000)
+                && (weekendBalanceMonths == null || weekendBalanceMonths >= 1 && weekendBalanceMonths <= 12)
+                && within(weekendBalanceHoursWeight, 1000) && within(weekendBalanceShiftWeight, 1000)
+                && (weekendBalanceMonths != null || !positive(weekendBalanceHoursWeight) && !positive(weekendBalanceShiftWeight))
                 && within(elapsedRestMinutes, 1440)
                 && validPolicy(calendarRestMode, calendarRestDays, 31, calendarRestWeight)
                 && validPolicy(sundayRestMode, sundayRestMinimum, 5, sundayRestWeight);
+    }
+
+    private static boolean positive(Integer value) {
+        return value != null && value > 0;
     }
 
     private static boolean within(Integer value, int maximum) {

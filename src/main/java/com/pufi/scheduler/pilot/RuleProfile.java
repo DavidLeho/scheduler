@@ -87,10 +87,23 @@ public record RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>
         Objects.requireNonNull(sundayRest);
     }
 
-    public record WorkloadBalance(int hoursWeight, int shiftsWeight) {
+    public record WorkloadBalance(int hoursWeight, int shiftsWeight, WeekendBalance weekend) {
+        public WorkloadBalance(int hoursWeight, int shiftsWeight) {
+            this(hoursWeight, shiftsWeight, null);
+        }
+
         public WorkloadBalance {
             if (hoursWeight < 0 || shiftsWeight < 0) {
                 throw new IllegalArgumentException("Workload fairness weights cannot be negative");
+            }
+        }
+    }
+
+    public record WeekendBalance(int months, int hoursWeight, int shiftsWeight) {
+        public WeekendBalance {
+            if (months < 1 || months > 12 || hoursWeight < 0 || shiftsWeight < 0
+                    || hoursWeight == 0 && shiftsWeight == 0) {
+                throw new IllegalArgumentException("Invalid weekend balancing settings");
             }
         }
     }

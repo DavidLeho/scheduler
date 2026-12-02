@@ -2,7 +2,11 @@ package com.pufi.scheduler.pilot;
 
 import com.google.ortools.sat.IntVar;
 import com.google.ortools.sat.LinearExpr;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Map;
+import java.util.function.Function;
 import java.util.List;
 import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
@@ -18,19 +22,52 @@ final class WorkloadBalanceRule implements SolverRule {
                 .filter(choice -> choice.shift().kind() == ShiftType.Kind.WORK && schedule.dates.contains(choice.date()))
                 .collect(Collectors.groupingBy(choice -> choice.placement().employeeId()));
         int days = schedule.dates.size();
+        long maxMinutes = schedule.problem.shiftTypes().stream().filter(shift -> shift.kind() == ShiftType.Kind.WORK)
+                .mapToInt(ShiftType::creditedMinutes).max().orElse(0);
         if (balance.hoursWeight() > 0) {
-            long maxMinutes = schedule.problem.shiftTypes().stream().filter(shift -> shift.kind() == ShiftType.Kind.WORK)
-                    .mapToInt(ShiftType::creditedMinutes).max().orElse(0);
-            addMonthlySpread(schedule, byEmployee, days * maxMinutes, balance.hoursWeight(), ShiftType::creditedMinutes);
+            addWorkloadSpread(schedule, byEmployee, Map.of(), days * maxMinutes, balance.hoursWeight(), ShiftType::creditedMinutes);
         }
         if (balance.shiftsWeight() > 0) {
-            addMonthlySpread(schedule, byEmployee, days, balance.shiftsWeight(), shift -> 1);
+            addWorkloadSpread(schedule, byEmployee, Map.of(), days, balance.shiftsWeight(), shift -> 1);
+        }
+        if (balance.weekend() != null) {
+            addWeekendBalance(schedule, byEmployee, maxMinutes, balance.weekend());
         }
     }
 
-    private void addMonthlySpread(PlanningModel schedule,
-                                  java.util.Map<String, List<PlanningModel.Choice>> byEmployee,
-                                  long bound, int weight, ToIntFunction<ShiftType> units) {
+    private void addWeekendBalance(PlanningModel schedule, Map<String, List<PlanningModel.Choice>> current,
+                                   long maxMinutes, RuleProfile.WeekendBalance weekend) {
+        var before = schedule.problem.month().atDay(1);
+        var since = schedule.problem.month().minusMonths(weekend.months() - 1L).atDay(1);
+        var catalog = schedule.problem.shiftTypes().stream()
+                .collect(Collectors.toMap(ShiftType::code, Function.identity()));
+        var history = schedule.problem.history().stream().filter(row -> !row.date().isBefore(since)
+                        && row.date().isBefore(before) && isWeekend(row.date())
+                        && catalog.get(row.shiftCode()).kind() == ShiftType.Kind.WORK)
+                .collect(Collectors.groupingBy(PlanningProblem.Placement::employeeId));
+        var upcoming = current.entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey, entry ->
+                entry.getValue().stream().filter(choice -> isWeekend(choice.date())).toList()));
+        long days = schedule.dates.stream().filter(WorkloadBalanceRule::isWeekend).count();
+
+        if (weekend.hoursWeight() > 0) {
+            var minutes = history.entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey, entry ->
+                    entry.getValue().stream().mapToLong(row -> catalog.get(row.shiftCode()).creditedMinutes()).sum()));
+            addWorkloadSpread(schedule, upcoming, minutes, days * maxMinutes, weekend.hoursWeight(), ShiftType::creditedMinutes);
+        }
+        if (weekend.shiftsWeight() > 0) {
+            var counts = history.entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey, entry -> (long) entry.getValue().size()));
+            addWorkloadSpread(schedule, upcoming, counts, days, weekend.shiftsWeight(), shift -> 1);
+        }
+    }
+
+    private static boolean isWeekend(LocalDate date) {
+        return date.getDayOfWeek() == DayOfWeek.SATURDAY || date.getDayOfWeek() == DayOfWeek.SUNDAY;
+    }
+
+    private void addWorkloadSpread(PlanningModel schedule, Map<String, List<PlanningModel.Choice>> byEmployee,
+                                   Map<String, Long> history, long maximumAddition, int weight,
+                                   ToIntFunction<ShiftType> units) {
+        long bound = maximumAddition + history.values().stream().mapToLong(Long::longValue).max().orElse(0);
         List<IntVar> totals = new ArrayList<>();
         for (var employee : schedule.problem.employees()) {
             var expression = LinearExpr.newBuilder();
@@ -38,7 +75,8 @@ final class WorkloadBalanceRule implements SolverRule {
                 expression.addTerm(choice.selected(), units.applyAsInt(choice.shift()));
             }
             var total = schedule.model.newIntVar(0, bound, "monthly_workload");
-            schedule.model.addEquality(total, expression);
+            schedule.model.addEquality(LinearExpr.newBuilder().addTerm(total, 1).addTerm(expression, -1),
+                    history.getOrDefault(employee.id(), 0L));
             totals.add(total);
         }
         addSpread(schedule, totals, bound, weight);

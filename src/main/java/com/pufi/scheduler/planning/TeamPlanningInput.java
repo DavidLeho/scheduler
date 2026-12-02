@@ -48,7 +48,14 @@ final class TeamPlanningInput {
                 settings.officeTargetPercent() == null ? null : new RuleProfile.OfficeShare(
                         settings.officeTargetPercent(), value(settings.officeTolerancePoints())),
                 new RuleProfile.WorkloadBalance(value(settings.workBalanceHoursWeight()),
-                        value(settings.workBalanceShiftWeight())));
+                        value(settings.workBalanceShiftWeight()), weekendBalance(settings)));
+    }
+
+    private static RuleProfile.WeekendBalance weekendBalance(PlanningRules settings) {
+        int hours = value(settings.weekendBalanceHoursWeight());
+        int shifts = value(settings.weekendBalanceShiftWeight());
+        return hours == 0 && shifts == 0 ? null : new RuleProfile.WeekendBalance(
+                settings.weekendBalanceMonths(), hours, shifts);
     }
 
     private static Map<DayType, RuleProfile.StandbyCoverage> standbyCoverage(TeamRuleProfile profile) {

@@ -41,4 +41,4 @@ Each solver rule has its own class and receives the common model. To extend the 
 
 The acceptance tests generate with both profiles and check staffing, occupancy, fixed inputs, cross-month context, eligibility, the difference between required and preferred rules, and infeasible cases. Callers must feed the fixed placements on both sides of the month that affect their configured rest rules.
 
-Weekly and rolling rest and hour limits, and long-term balancing remain outside this milestone. The prototype does not establish compliance with the complete requirements.
+Weekly limits and standby workload balancing remain outside this milestone. The prototype does not establish compliance with the complete requirements.

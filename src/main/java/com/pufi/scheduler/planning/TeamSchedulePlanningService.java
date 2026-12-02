@@ -116,8 +116,12 @@ public class TeamSchedulePlanningService {
         int context = Math.max(MandatoryRestRule.REST_DAYS, rules.calendarRest().policy().mode() == RuleProfile.Mode.OFF
                 ? 0 : rules.calendarRest().days());
         context = Math.max(context, rules.shiftLimits().contextDays());
-        List<String> contextDates = month.atDay(1).minusDays(context)
-                .datesUntil(month.atEndOfMonth().plusDays(context + 1L)).map(LocalDate::toString).toList();
+        LocalDate fixedFrom = month.atDay(1).minusDays(context);
+        var weekend = rules.workloadBalance().weekend();
+        LocalDate historyFrom = weekend == null ? month.atDay(1) : month.minusMonths(weekend.months() - 1L).atDay(1);
+        LocalDate loadFrom = historyFrom.isBefore(fixedFrom) ? historyFrom : fixedFrom;
+        List<String> contextDates = loadFrom.datesUntil(month.atEndOfMonth().plusDays(context + 1L))
+                .map(LocalDate::toString).toList();
         Map<Long, String> memberNames = members.stream().collect(Collectors.toUnmodifiableMap(Employee::getId, Employee::getName));
         var existing = assignments.findByAssignmentDateIn(contextDates).stream()
                 .filter(row -> row.getEmployeeId() != null && memberNames.containsKey(row.getEmployeeId())).toList();
@@ -156,8 +160,12 @@ public class TeamSchedulePlanningService {
         var solverMembers = members.stream().map(employee -> new PlanningProblem.Employee(employee.getId().toString(),
                 employee.getEligibleShiftIds().stream().map(String::valueOf).collect(Collectors.toUnmodifiableSet()),
                 employee.isStandbyEligible())).toList();
-        Set<Placement> fixed = existing.stream().map(row -> new Placement(row.getEmployeeId().toString(),
-                LocalDate.parse(row.getDate()), row.getShiftTypeId().toString())).collect(Collectors.toUnmodifiableSet());
+        var placements = existing.stream().map(row -> new Placement(row.getEmployeeId().toString(),
+                LocalDate.parse(row.getDate()), row.getShiftTypeId().toString())).toList();
+        Set<Placement> fixed = placements.stream().filter(row -> !row.date().isBefore(fixedFrom))
+                .collect(Collectors.toUnmodifiableSet());
+        Set<Placement> history = placements.stream().filter(row -> !row.date().isBefore(historyFrom)
+                        && row.date().isBefore(month.atDay(1))).collect(Collectors.toUnmodifiableSet());
 
         Set<LocalDate> holidays = new HashSet<>(HolidayDefaults.getFixedHolidaysForYear(month.getYear()).keySet());
         Set<LocalDate> workingDays = new HashSet<>();
@@ -168,7 +176,7 @@ public class TeamSchedulePlanningService {
             if (day.isWorkingDay()) workingDays.add(date);
         }
         var problem = new PlanningProblem(month, zone, rules, solverMembers,
-                types.stream().map(TeamPlanningInput::shift).toList(), holidays, workingDays, fixed);
+                types.stream().map(TeamPlanningInput::shift).toList(), holidays, workingDays, fixed, history);
         // Keep the manual calendar invariant even when the profile disables its own after-shift rule.
         Set<String> mandatoryTriggers = types.stream()
                 .filter(shift -> ScheduleEntry.isTwentyFourHours(shift.getCode(), shift.getHours()))

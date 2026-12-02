@@ -175,6 +175,16 @@
       <p class="manage-editor-wide">Az üres vagy nulla súly kikapcsolja az adott szempontot. Munkaidőnél a különbséget percben méri a motor.</p>
     </fieldset>
     <fieldset class="manage-editor-group">
+      <legend>Többhavi hétvégi terhelés</legend>
+      <label>Vizsgált hónapok száma<input type="number" name="weekendBalanceMonths" min="1" max="12"
+                                       th:value="${rules == null ? null : rules.weekendBalanceMonths()}"></label>
+      <label>Hétvégi munkaórák súlya<input type="number" name="weekendBalanceHoursWeight" min="0" max="1000"
+                                        th:value="${rules == null ? null : rules.weekendBalanceHoursWeight()}"></label>
+      <label>Hétvégi műszakdarabszám súlya<input type="number" name="weekendBalanceShiftWeight" min="0" max="1000"
+                                             th:value="${rules == null ? null : rules.weekendBalanceShiftWeight()}"></label>
+      <p class="manage-editor-wide">Az időszak tartalmazza a tervezett hónapot. A szombati és vasárnapi normál munkát számítja.</p>
+    </fieldset>
+    <fieldset class="manage-editor-group">
       <legend>Szabad vasárnapok</legend>
         <label>Mód
           <select name="sundayRestMode">

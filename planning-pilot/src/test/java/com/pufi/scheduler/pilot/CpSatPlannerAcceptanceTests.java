@@ -425,6 +425,31 @@ class CpSatPlannerAcceptanceTests {
         assertTrue(result.placements().contains(fixed));
     }
 
+    @Test
+    void weekendBalanceUsesPastFullMonthsWithoutAddingShifts() {
+        var day = ShiftType.Period.DAY;
+        var work = new ShiftType("WORK", ShiftType.Kind.WORK, LocalTime.of(8, 0), LocalTime.of(16, 0),
+                0, 480, 0, ShiftType.Location.OFFICE, Set.of(day));
+        var off = new RuleProfile.Policy(RuleProfile.Mode.OFF, 0);
+        var calendarOff = new RuleProfile.CalendarRest(off, 0, Set.of(), Set.of());
+        var profile = new RuleProfile("weekend-balance", Map.of(RuleProfile.DayType.WEEKEND, Map.of(day, 1)), true,
+                new RuleProfile.ElapsedRest(off, 0, Set.of()), calendarOff,
+                new RuleProfile.SundayRest(off, 0, false, false), Map.of(), Map.of(), null, null, null, null,
+                new RuleProfile.WorkloadBalance(0, 0, new RuleProfile.WeekendBalance(2, 1, 1)));
+        var history = Set.of(new Placement("E01", LocalDate.of(2028, 1, 1), "WORK"),
+                new Placement("E01", LocalDate.of(2028, 1, 2), "WORK"),
+                new Placement("E01", LocalDate.of(2027, 12, 26), "WORK"),
+                new Placement("E02", LocalDate.of(2028, 1, 3), "WORK"));
+        var february = YearMonth.of(2028, 2);
+        var problem = new PlanningProblem(february, ZoneId.of("Europe/Budapest"), profile,
+                List.of(new Employee("E01", Set.of("WORK"), false), new Employee("E02", Set.of("WORK"), false)),
+                List.of(work), Set.of(), Set.of(), Set.of(), history);
+        var result = planner.solveForCalendar(problem, SOLVE_LIMIT, calendarOff);
+        assertEquals(CpSolverStatus.OPTIMAL, result.status());
+        assertEquals(8, result.placements().size());
+        assertEquals(3, result.placements().stream().filter(row -> row.employeeId().equals("E01")).count());
+    }
+
     private PlanningProblem load(String profileName) throws IOException {
         PilotData data = read("noc-month.json", PilotData.class);
         return new PlanningProblem(data.month(), data.zone(), read(profileName, RuleProfile.class), data.employees(),
