@@ -139,6 +139,20 @@
       <p class="manage-editor-wide">A korlátok a normál munkavégzésre érvényesek. Az üres mező kikapcsolja az adott szabályt.</p>
     </fieldset>
     <fieldset class="manage-editor-group">
+      <legend>Heti munkaidő és egybefüggő pihenő</legend>
+      <label>Heti átlagolási időszak hónapokban<input type="number" name="weeklyReferenceMonths" min="1" max="12"
+                                               th:value="${rules == null ? null : rules.weeklyReferenceMonths()}"></label>
+      <label>Átlagos heti munkaidő maximuma órában<input type="number" name="averageWeeklyWorkHours" min="0" max="168"
+                                                    th:value="${rules == null ? null : rules.averageWeeklyWorkHours()}"></label>
+      <label>Heti egybefüggő pihenő minimuma órában<input type="number" name="minimumWeeklyRestHours" min="0" max="168"
+                                                    th:value="${rules == null ? null : rules.minimumWeeklyRestHours()}"></label>
+      <label>Heti pihenő átlagos minimuma órában<input type="number" name="averageWeeklyRestHours" min="0" max="168"
+                                                 th:value="${rules == null ? null : rules.averageWeeklyRestHours()}"></label>
+      <label><input type="checkbox" name="standbyInterruptsWeeklyRest" value="true"
+                    th:checked="${rules != null and rules.standbyInterruptsWeeklyRest()}">Készenlét megszakítja a heti pihenőt</label>
+      <p class="manage-editor-wide">Az időszak a tervezett hónappal zárul. Üres vagy nulla határérték kikapcsolja az adott szabályt.</p>
+    </fieldset>
+    <fieldset class="manage-editor-group">
       <legend>Pihenőnapok kijelölt műszakok után</legend>
         <label>Mód
           <select name="calendarRestMode">

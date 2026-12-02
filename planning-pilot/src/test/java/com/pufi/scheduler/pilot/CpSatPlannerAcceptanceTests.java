@@ -450,6 +450,57 @@ class CpSatPlannerAcceptanceTests {
         assertEquals(3, result.placements().stream().filter(row -> row.employeeId().equals("E01")).count());
     }
 
+    @Test
+    void weeklyWorkUsesAllSelectedMonthsAcrossTheYearBoundary() {
+        var work = new ShiftType("WORK", ShiftType.Kind.WORK, LocalTime.of(8, 0), LocalTime.of(16, 0),
+                0, 480, 0, ShiftType.Location.OFFICE, Set.of());
+        var member = new Employee("E01", Set.of("WORK"), false);
+        var month = YearMonth.of(2028, 1);
+        var prior = Set.of(new Placement("E01", LocalDate.of(2027, 12, 4), "WORK"),
+                new Placement("E01", LocalDate.of(2027, 12, 5), "WORK"));
+        var fixed = Set.of(new Placement("E01", LocalDate.of(2028, 1, 3), "WORK"));
+        for (int limit : List.of(162, 163)) {
+            var profile = weeklyProfile(new RuleProfile.WeeklyLimits(2, limit, null, null, false));
+            var problem = new PlanningProblem(month, ZoneId.of("Europe/Budapest"), profile,
+                    List.of(member), List.of(work), Set.of(), Set.of(), fixed, prior);
+            var result = planner.solveForCalendar(problem, SOLVE_LIMIT, profile.calendarRest());
+            if (limit == 162) assertInfeasible(result);
+            else assertFeasible(result);
+        }
+    }
+
+    @Test
+    void weeklyRestRequiresOneContinuousGapUsingBothSidesOfAWeek() {
+        var work = normal("WORK", LocalTime.of(8, 0), LocalTime.of(20, 0));
+        var member = new Employee("E01", Set.of("WORK"), false);
+        var month = YearMonth.of(2028, 1);
+        var prior = LocalDate.of(2027, 12, 27).datesUntil(month.atDay(1))
+                .map(date -> new Placement("E01", date, "WORK")).collect(java.util.stream.Collectors.toUnmodifiableSet());
+        var fixed = Set.of(new Placement("E01", month.atDay(1), "WORK"), new Placement("E01", month.atDay(2), "WORK"));
+        for (int limit : List.of(720, 721)) {
+            var profile = weeklyProfile(new RuleProfile.WeeklyLimits(2, null, limit, null, false));
+            var problem = new PlanningProblem(month, ZoneId.of("Europe/Budapest"), profile,
+                    List.of(member), List.of(work), Set.of(), Set.of(), fixed, prior);
+            var result = planner.solveForCalendar(problem, SOLVE_LIMIT, profile.calendarRest());
+            if (limit == 720) assertFeasible(result);
+            else assertInfeasible(result);
+        }
+
+        // Every complete week would have to remain empty to average a full week of rest.
+        var average = weeklyProfile(new RuleProfile.WeeklyLimits(2, null, null, 168 * 60, false));
+        var problem = new PlanningProblem(month, ZoneId.of("Europe/Budapest"), average,
+                List.of(member), List.of(work), Set.of(), Set.of(), fixed, prior);
+        assertInfeasible(planner.solveForCalendar(problem, SOLVE_LIMIT, average.calendarRest()));
+    }
+
+    private static RuleProfile weeklyProfile(RuleProfile.WeeklyLimits weekly) {
+        var off = new RuleProfile.Policy(RuleProfile.Mode.OFF, 0);
+        return new RuleProfile("weekly", Map.of(), true, new RuleProfile.ElapsedRest(off, 0, Set.of()),
+                new RuleProfile.CalendarRest(off, 0, Set.of(), Set.of()),
+                new RuleProfile.SundayRest(off, 0, false, false), Map.of(), Map.of(), null, null, null,
+                null, null, weekly);
+    }
+
     private PlanningProblem load(String profileName) throws IOException {
         PilotData data = read("noc-month.json", PilotData.class);
         return new PlanningProblem(data.month(), data.zone(), read(profileName, RuleProfile.class), data.employees(),

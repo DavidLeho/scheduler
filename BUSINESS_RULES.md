@@ -372,6 +372,14 @@ The team profile selects the number of months, including the planning month, and
 
 **Source.** [WorkloadBalanceRule](src/main/java/com/pufi/scheduler/pilot/WorkloadBalanceRule.java). Solver tests distinguish eligible history from work outside the lookback and from a weekday. The profile browser test verifies the window and weights.
 
+### BR-038 — Weekly work and continuous rest
+
+An enabled weekly profile uses a rolling reference of full calendar months ending in the month being planned. Average weekly work is credited normal work divided by the calendar days in that period and multiplied by seven. The solver checks the required continuous rest for each Monday–Sunday week touching the planning month. An optional average rest threshold considers complete Monday–Sunday weeks inside the reference period. A profile can make standby interrupt rest. Known assignments on both sides of the month are included where they overlap a relevant week. Blank or zero thresholds disable the individual check.
+
+**Example.** If the longest uninterrupted gap between work intervals is 40 hours, the week meets a 40-hour minimum. Seven separate gaps of 10 hours cannot meet that minimum.
+
+**Source.** [WeeklyLimitsRule](src/main/java/com/pufi/scheduler/pilot/WeeklyLimitsRule.java). Solver tests cover the year boundary, exact continuous rest and averaging. The profile browser test verifies the settings persist.
+
 ## Unresolved product questions
 
 - The stored vacation allocation and selected-month balance do not establish an annual accounting policy. Carryover, cross-month deduction and approval requirements need a product decision.

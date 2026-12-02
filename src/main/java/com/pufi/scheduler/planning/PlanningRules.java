@@ -23,7 +23,10 @@ public record PlanningRules(Integer weekdayDay, Integer weekdayNight, Integer we
                             Integer officeTargetPercent, Integer officeTolerancePoints,
                             Integer workBalanceHoursWeight, Integer workBalanceShiftWeight,
                             Integer weekendBalanceMonths, Integer weekendBalanceHoursWeight,
-                            Integer weekendBalanceShiftWeight) {
+                            Integer weekendBalanceShiftWeight,
+                            Integer weeklyReferenceMonths, Integer averageWeeklyWorkHours,
+                            Integer minimumWeeklyRestHours, Integer averageWeeklyRestHours,
+                            Boolean standbyInterruptsWeeklyRest) {
     public enum Mode { OFF, REQUIRED, PREFERRED }
 
     public PlanningRules {
@@ -31,6 +34,7 @@ public record PlanningRules(Integer weekdayDay, Integer weekdayNight, Integer we
         calendarRestBlocksStandby = Boolean.TRUE.equals(calendarRestBlocksStandby);
         standbyPreventsSundayRest = Boolean.TRUE.equals(standbyPreventsSundayRest);
         vacationCountsAsSundayRest = Boolean.TRUE.equals(vacationCountsAsSundayRest);
+        standbyInterruptsWeeklyRest = Boolean.TRUE.equals(standbyInterruptsWeeklyRest);
     }
 
     public boolean isValid() {
@@ -53,6 +57,11 @@ public record PlanningRules(Integer weekdayDay, Integer weekdayNight, Integer we
                 && (weekendBalanceMonths == null || weekendBalanceMonths >= 1 && weekendBalanceMonths <= 12)
                 && within(weekendBalanceHoursWeight, 1000) && within(weekendBalanceShiftWeight, 1000)
                 && (weekendBalanceMonths != null || !positive(weekendBalanceHoursWeight) && !positive(weekendBalanceShiftWeight))
+                && (weeklyReferenceMonths == null || weeklyReferenceMonths >= 1 && weeklyReferenceMonths <= 12)
+                && within(averageWeeklyWorkHours, 168) && within(minimumWeeklyRestHours, 168)
+                && within(averageWeeklyRestHours, 168)
+                && (weeklyReferenceMonths != null || !positive(averageWeeklyWorkHours)
+                        && !positive(minimumWeeklyRestHours) && !positive(averageWeeklyRestHours))
                 && within(elapsedRestMinutes, 1440)
                 && validPolicy(calendarRestMode, calendarRestDays, 31, calendarRestWeight)
                 && validPolicy(sundayRestMode, sundayRestMinimum, 5, sundayRestWeight);

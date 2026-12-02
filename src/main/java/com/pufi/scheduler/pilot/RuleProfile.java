@@ -8,7 +8,17 @@ public record RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>
                           boolean holidayOverridesWeekend, ElapsedRest elapsedRest, CalendarRest calendarRest,
                           SundayRest sundayRest, Map<DayType, Integer> officeMinimums,
                           Map<DayType, StandbyCoverage> standbyCoverage, Integer monthlyStandbyLimitMinutes,
-                          MonthlyWork monthlyWork, ShiftLimits shiftLimits, OfficeShare officeShare, WorkloadBalance workloadBalance) {
+                          MonthlyWork monthlyWork, ShiftLimits shiftLimits, OfficeShare officeShare, WorkloadBalance workloadBalance, WeeklyLimits weeklyLimits) {
+
+    public RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>> staffingMinimums,
+                       boolean holidayOverridesWeekend, ElapsedRest elapsedRest, CalendarRest calendarRest,
+                       SundayRest sundayRest, Map<DayType, Integer> officeMinimums,
+                       Map<DayType, StandbyCoverage> standbyCoverage, Integer monthlyStandbyLimitMinutes,
+                       MonthlyWork monthlyWork, ShiftLimits shiftLimits, OfficeShare officeShare,
+                       WorkloadBalance workloadBalance) {
+        this(id, staffingMinimums, holidayOverridesWeekend, elapsedRest, calendarRest, sundayRest, officeMinimums,
+                standbyCoverage, monthlyStandbyLimitMinutes, monthlyWork, shiftLimits, officeShare, workloadBalance, null);
+    }
 
     public RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>> staffingMinimums,
                        boolean holidayOverridesWeekend, ElapsedRest elapsedRest, CalendarRest calendarRest,
@@ -85,6 +95,24 @@ public record RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>
         Objects.requireNonNull(elapsedRest);
         Objects.requireNonNull(calendarRest);
         Objects.requireNonNull(sundayRest);
+    }
+
+    public record WeeklyLimits(int months, Integer averageWorkMinutes, Integer minimumRestMinutes,
+                               Integer averageRestMinutes, boolean standbyInterruptsRest) {
+        public WeeklyLimits {
+            if (months < 1 || months > 12 || !validWeeklyMinutes(averageWorkMinutes)
+                    || !validWeeklyMinutes(minimumRestMinutes) || !validWeeklyMinutes(averageRestMinutes)) {
+                throw new IllegalArgumentException("Invalid weekly limit or reference period");
+            }
+        }
+
+        public boolean checksRest() {
+            return minimumRestMinutes != null || averageRestMinutes != null;
+        }
+
+        private static boolean validWeeklyMinutes(Integer minutes) {
+            return minutes == null || minutes > 0 && minutes <= 7 * 24 * 60;
+        }
     }
 
     public record WorkloadBalance(int hoursWeight, int shiftsWeight, WeekendBalance weekend) {

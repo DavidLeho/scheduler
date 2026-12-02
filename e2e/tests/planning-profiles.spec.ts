@@ -37,6 +37,11 @@ test('saves and edits the rules of a team profile', async ({ management, page, t
   await newProfile.getByLabel('Vizsgált hónapok száma').fill('6');
   await newProfile.getByLabel('Hétvégi munkaórák súlya').fill('2');
   await newProfile.getByLabel('Hétvégi műszakdarabszám súlya').fill('3');
+  await newProfile.getByLabel('Heti átlagolási időszak hónapokban').fill('3');
+  await newProfile.getByLabel('Átlagos heti munkaidő maximuma órában').fill('48');
+  await newProfile.getByLabel('Heti egybefüggő pihenő minimuma órában').fill('40');
+  await newProfile.getByLabel('Heti pihenő átlagos minimuma órában').fill('48');
+  await newProfile.getByLabel('Készenlét megszakítja a heti pihenőt').check();
   const rest = newProfile.getByRole('group', { name: 'Pihenőnapok kijelölt műszakok után' });
   await rest.getByRole('combobox', { name: 'Mód' }).selectOption('PREFERRED');
   await rest.getByLabel('Pihenőnapok száma').fill('2');
@@ -67,6 +72,11 @@ test('saves and edits the rules of a team profile', async ({ management, page, t
   await expect(editor.getByLabel('Vizsgált hónapok száma')).toHaveValue('6');
   await expect(editor.getByLabel('Hétvégi munkaórák súlya')).toHaveValue('2');
   await expect(editor.getByLabel('Hétvégi műszakdarabszám súlya')).toHaveValue('3');
+  await expect(editor.getByLabel('Heti átlagolási időszak hónapokban')).toHaveValue('3');
+  await expect(editor.getByLabel('Átlagos heti munkaidő maximuma órában')).toHaveValue('48');
+  await expect(editor.getByLabel('Heti egybefüggő pihenő minimuma órában')).toHaveValue('40');
+  await expect(editor.getByLabel('Heti pihenő átlagos minimuma órában')).toHaveValue('48');
+  await expect(editor.getByLabel('Készenlét megszakítja a heti pihenőt')).toBeChecked();
   const savedRest = editor.getByRole('group', { name: 'Pihenőnapok kijelölt műszakok után' });
   await expect(savedRest.getByRole('combobox', { name: 'Mód' })).toHaveValue('PREFERRED');
   await expect(savedRest.getByLabel(shift, { exact: true })).toBeChecked();

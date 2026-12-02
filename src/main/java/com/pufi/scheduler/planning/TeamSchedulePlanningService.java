@@ -116,11 +116,23 @@ public class TeamSchedulePlanningService {
         int context = Math.max(MandatoryRestRule.REST_DAYS, rules.calendarRest().policy().mode() == RuleProfile.Mode.OFF
                 ? 0 : rules.calendarRest().days());
         context = Math.max(context, rules.shiftLimits().contextDays());
+        var weekly = rules.weeklyLimits();
         LocalDate fixedFrom = month.atDay(1).minusDays(context);
+        LocalDate fixedThrough = month.atEndOfMonth().plusDays(context);
+        int loadAfter = weekly != null && weekly.checksRest() ? Math.max(context, 7) : context;
         var weekend = rules.workloadBalance().weekend();
         LocalDate historyFrom = weekend == null ? month.atDay(1) : month.minusMonths(weekend.months() - 1L).atDay(1);
+        if (weekly != null) {
+            LocalDate weeklyFrom = month.minusMonths(weekly.months() - 1L).atDay(1);
+            // Load a prior roster date for overnight work at the first week's boundary.
+            if (weekly.checksRest()) {
+                weeklyFrom = weeklyFrom.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+                        .minusDays(1);
+            }
+            if (weeklyFrom.isBefore(historyFrom)) historyFrom = weeklyFrom;
+        }
         LocalDate loadFrom = historyFrom.isBefore(fixedFrom) ? historyFrom : fixedFrom;
-        List<String> contextDates = loadFrom.datesUntil(month.atEndOfMonth().plusDays(context + 1L))
+        List<String> contextDates = loadFrom.datesUntil(month.atEndOfMonth().plusDays(loadAfter + 1L))
                 .map(LocalDate::toString).toList();
         Map<Long, String> memberNames = members.stream().collect(Collectors.toUnmodifiableMap(Employee::getId, Employee::getName));
         var existing = assignments.findByAssignmentDateIn(contextDates).stream()
@@ -162,10 +174,13 @@ public class TeamSchedulePlanningService {
                 employee.isStandbyEligible())).toList();
         var placements = existing.stream().map(row -> new Placement(row.getEmployeeId().toString(),
                 LocalDate.parse(row.getDate()), row.getShiftTypeId().toString())).toList();
-        Set<Placement> fixed = placements.stream().filter(row -> !row.date().isBefore(fixedFrom))
+        Set<Placement> fixed = placements.stream().filter(row -> !row.date().isBefore(fixedFrom)
+                        && !row.date().isAfter(fixedThrough))
                 .collect(Collectors.toUnmodifiableSet());
-        Set<Placement> history = placements.stream().filter(row -> !row.date().isBefore(historyFrom)
-                        && row.date().isBefore(month.atDay(1))).collect(Collectors.toUnmodifiableSet());
+        LocalDate firstHistoryDate = historyFrom;
+        Set<Placement> history = placements.stream().filter(row -> !row.date().isBefore(firstHistoryDate)
+                        && (row.date().isBefore(month.atDay(1)) || row.date().isAfter(month.atEndOfMonth())))
+                .collect(Collectors.toUnmodifiableSet());
 
         Set<LocalDate> holidays = new HashSet<>(HolidayDefaults.getFixedHolidaysForYear(month.getYear()).keySet());
         Set<LocalDate> workingDays = new HashSet<>();

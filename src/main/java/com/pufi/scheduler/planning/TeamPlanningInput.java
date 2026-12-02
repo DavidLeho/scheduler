@@ -48,7 +48,19 @@ final class TeamPlanningInput {
                 settings.officeTargetPercent() == null ? null : new RuleProfile.OfficeShare(
                         settings.officeTargetPercent(), value(settings.officeTolerancePoints())),
                 new RuleProfile.WorkloadBalance(value(settings.workBalanceHoursWeight()),
-                        value(settings.workBalanceShiftWeight()), weekendBalance(settings)));
+                        value(settings.workBalanceShiftWeight()), weekendBalance(settings)), weeklyLimits(settings));
+    }
+
+    private static RuleProfile.WeeklyLimits weeklyLimits(PlanningRules settings) {
+        Integer work = positiveMinutes(settings.averageWeeklyWorkHours());
+        Integer minimumRest = positiveMinutes(settings.minimumWeeklyRestHours());
+        Integer averageRest = positiveMinutes(settings.averageWeeklyRestHours());
+        return work == null && minimumRest == null && averageRest == null ? null : new RuleProfile.WeeklyLimits(
+                settings.weeklyReferenceMonths(), work, minimumRest, averageRest, settings.standbyInterruptsWeeklyRest());
+    }
+
+    private static Integer positiveMinutes(Integer hours) {
+        return value(hours) > 0 ? minutes(hours) : null;
     }
 
     private static RuleProfile.WeekendBalance weekendBalance(PlanningRules settings) {
