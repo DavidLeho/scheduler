@@ -456,6 +456,12 @@ A 24-hour normal shift requires both the worker's eligibility for the shift type
 
 **Source.** [ExtendedShiftEligibility](src/main/java/com/pufi/scheduler/planning/ExtendedShiftEligibility.java). Integration tests cover expiry at a year boundary, catalog changes, a permitted preview, and withdrawal before acceptance.
 
+### BR-049 — Elevated weekly average work limit
+
+A team profile can configure an optional elevated weekly average work limit above its base limit. The planner uses the elevated value for an employee only if one agreement with the weekly-hours permission covers the entire fixed reference period, from the first through the last day. A partial agreement, a withdrawal effective within the period, or a permission for only extended shifts leaves the employee on the base limit. Known work across the reference period is accounted for using the established roster-date rules. The effective limit is rechecked when accepting a preview.
+
+**Source.** [TeamSchedulePlanningService](src/main/java/com/pufi/scheduler/planning/TeamSchedulePlanningService.java) and [WeeklyLimitsRule](src/main/java/com/pufi/scheduler/pilot/WeeklyLimitsRule.java). The integration test verifies a full two-month period, partial permission, independent flags, and withdrawal on the last day.
+
 ## Unresolved product questions
 
 - The stored vacation allocation and selected-month balance do not establish an annual accounting policy. Carryover, cross-month deduction and approval requirements need a product decision.

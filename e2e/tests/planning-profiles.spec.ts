@@ -40,6 +40,7 @@ test('saves and edits the rules of a team profile', async ({ management, page, t
   await newProfile.getByLabel('Elszámolási időszak kezdőhónapja').fill('2026-01');
   await newProfile.getByLabel('Heti átlagolási időszak hónapokban').fill('3');
   await newProfile.getByLabel('Átlagos heti munkaidő maximuma órában').fill('48');
+  await newProfile.getByLabel('Emelt átlagos heti órakeret').fill('72');
   await newProfile.getByLabel('Heti egybefüggő pihenő minimuma órában').fill('40');
   await newProfile.getByLabel('Heti pihenő átlagos minimuma órában').fill('48');
   await newProfile.getByLabel('Készenlét megszakítja a heti pihenőt').check();
@@ -86,6 +87,7 @@ test('saves and edits the rules of a team profile', async ({ management, page, t
   await expect(editor.getByLabel('Elszámolási időszak kezdőhónapja')).toHaveValue('2026-01');
   await expect(editor.getByLabel('Heti átlagolási időszak hónapokban')).toHaveValue('3');
   await expect(editor.getByLabel('Átlagos heti munkaidő maximuma órában')).toHaveValue('48');
+  await expect(editor.getByLabel('Emelt átlagos heti órakeret')).toHaveValue('72');
   await expect(editor.getByLabel('Heti egybefüggő pihenő minimuma órában')).toHaveValue('40');
   await expect(editor.getByLabel('Heti pihenő átlagos minimuma órában')).toHaveValue('48');
   await expect(editor.getByLabel('Készenlét megszakítja a heti pihenőt')).toBeChecked();

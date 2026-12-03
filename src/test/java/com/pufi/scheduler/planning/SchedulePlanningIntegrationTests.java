@@ -160,6 +160,52 @@ class SchedulePlanningIntegrationTests {
         assertEquals(0, forMonth(month).size());
     }
 
+    @Test
+    void elevatedWeeklyLimitNeedsAnAgreementCoveringTheWholeReferencePeriod() throws Exception {
+        var month = YearMonth.of(2038, 2);
+        var team = teams.save(new PlanningTeam("Whole period cap team"));
+        var shift = new ShiftType("WEEKBASE", 8, false, false, false, "");
+        shift.setPlanningDetails(new ShiftPlanningDetails(LocalTime.of(8, 0), LocalTime.of(16, 0),
+                false, 8.0, null, true, false));
+        shift = shiftTypes.save(shift);
+        var employee = new Employee("Whole period cap employee", List.of(), 0);
+        employee.configurePlanning(team, Set.of(shift.getId()), false);
+        employees.save(employee);
+        assignments.save(new Assignment(employee, "2038-01-03", Assignment.LAYER_NORMAL, shift));
+        assignments.save(new Assignment(employee, "2038-02-01", Assignment.LAYER_NORMAL, shift));
+        mvc.perform(post("/planning-profiles").param("teamId", team.getId().toString()).param("name", "Weekly limits")
+                        .param("year", "2038").param("month", "2").param("calendarRestMode", "OFF")
+                        .param("sundayRestMode", "OFF").param("weeklyReferenceStart", "2038-01")
+                        .param("weeklyReferenceMonths", "2").param("averageWeeklyWorkHours", "1")
+                        .param("elevatedAverageWeeklyWorkHours", "2"))
+                .andExpect(status().is3xxRedirection());
+        var profile = context.getBean(TeamRuleProfileRepository.class).findAllByOrderByTeamNameAscNameAsc().stream()
+                .filter(row -> row.getTeam().getId().equals(team.getId())).findFirst().orElseThrow();
+        var preview = get("/schedule-planning/team-preview").param("year", "2038").param("month", "2")
+                .param("teamId", team.getId().toString()).param("profileId", profile.getId().toString());
+        mvc.perform(preview).andExpect(jsonPath("$.status").value("INFEASIBLE"));
+
+        employee.registerAgreement(new WorkAgreement(UUID.randomUUID(), "ONLY-LAST-MONTH",
+                month.atDay(1), month.atEndOfMonth(), null, false, true));
+        employee.registerAgreement(new WorkAgreement(UUID.randomUUID(), "ONLY-LONG-SHIFT",
+                month.minusMonths(1).atDay(1), month.atEndOfMonth(), null, true, false));
+        employees.save(employee);
+        mvc.perform(preview).andExpect(jsonPath("$.status").value("INFEASIBLE"));
+
+        UUID id = UUID.randomUUID();
+        employee.registerAgreement(new WorkAgreement(id, "ENTIRE-PERIOD",
+                month.minusMonths(1).atDay(1), month.atEndOfMonth(), null, false, true));
+        employees.save(employee);
+        mvc.perform(preview).andExpect(jsonPath("$.status").value("OPTIMAL"))
+                .andExpect(jsonPath("$.unchanged").value(1));
+        mvc.perform(post("/employees/agreements/revoke").param("employeeId", employee.getId().toString())
+                        .param("agreementId", id.toString()).param("revokedFrom", "2038-02-28")
+                        .param("year", "2038").param("month", "2"))
+                .andExpect(status().is3xxRedirection());
+        mvc.perform(preview).andExpect(jsonPath("$.status").value("INFEASIBLE"));
+        assertEquals(1, forMonth(month).size());
+    }
+
     private Assignment add(Employee employee, LocalDate date, String code) {
         ShiftType shift = shiftTypes.findByCodeIgnoreCase(code).orElseThrow();
         return assignments.save(new Assignment(employee, date.toString(), Assignment.LAYER_NORMAL, shift));

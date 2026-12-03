@@ -184,7 +184,8 @@ public class TeamSchedulePlanningService {
 
         var solverMembers = members.stream().map(employee -> new PlanningProblem.Employee(employee.getId().toString(),
                 employee.getEligibleShiftIds().stream().map(String::valueOf).collect(Collectors.toUnmodifiableSet()),
-                employee.isStandbyEligible(), rules.skillMinimums().isEmpty() ? Set.of() : Set.copyOf(employee.getSkills()))).toList();
+                employee.isStandbyEligible(), rules.skillMinimums().isEmpty() ? Set.of() : Set.copyOf(employee.getSkills()),
+                hasElevatedWeeklyHours(employee, weekly, reference))).toList();
         var placements = existing.stream().map(row -> new Placement(row.getEmployeeId().toString(),
                 LocalDate.parse(row.getDate()), row.getShiftTypeId().toString())).toList();
         Set<Placement> fixed = placements.stream().filter(row -> !row.date().isBefore(fixedFrom)
@@ -214,6 +215,14 @@ public class TeamSchedulePlanningService {
                 MandatoryRestRule.REST_DAYS, mandatoryTriggers, Set.of(Kind.WORK, Kind.STANDBY));
         return new Snapshot(profile.getVersion(), problem, baseline, memberNames, displayShifts,
                 existing.stream().map(ScheduleEntry::from).collect(Collectors.toUnmodifiableSet()));
+    }
+
+    private static boolean hasElevatedWeeklyHours(Employee employee, RuleProfile.WeeklyLimits weekly, YearMonth reference) {
+        if (reference == null || weekly.elevatedAverageWorkMinutes() == null) return false;
+        LocalDate first = reference.atDay(1);
+        LocalDate last = reference.plusMonths(weekly.months() - 1L).atEndOfMonth();
+        return employee.workAgreements().stream().anyMatch(agreement ->
+                agreement.elevatedWeeklyHoursAllowed() && agreement.covers(first, last));
     }
 
     private static Set<Placement> prohibitedExtendedShifts(YearMonth month, List<Employee> members, List<ShiftType> types,

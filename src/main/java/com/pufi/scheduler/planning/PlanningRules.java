@@ -26,7 +26,7 @@ public record PlanningRules(Integer weekdayDay, Integer weekdayNight, Integer we
                             Integer workBalanceHoursWeight, Integer workBalanceShiftWeight, Integer standbyBalanceHoursWeight,
                             Integer weekendBalanceMonths, Integer weekendBalanceHoursWeight,
                             Integer weekendBalanceShiftWeight,
-                            Integer weeklyReferenceMonths, Integer averageWeeklyWorkHours,
+                            Integer weeklyReferenceMonths, Integer averageWeeklyWorkHours, Integer elevatedAverageWeeklyWorkHours,
                             Integer minimumWeeklyRestHours, Integer averageWeeklyRestHours,
                             Boolean standbyInterruptsWeeklyRest, String weeklyReferenceStart,
                             @Enumerated(EnumType.STRING) RestAccounting restAccounting,
@@ -68,7 +68,10 @@ public record PlanningRules(Integer weekdayDay, Integer weekdayNight, Integer we
                 && within(weekendBalanceHoursWeight, 1000) && within(weekendBalanceShiftWeight, 1000)
                 && (weekendBalanceMonths != null || !positive(weekendBalanceHoursWeight) && !positive(weekendBalanceShiftWeight))
                 && (weeklyReferenceMonths == null || weeklyReferenceMonths >= 1 && weeklyReferenceMonths <= 12)
-                && within(averageWeeklyWorkHours, 168) && within(minimumWeeklyRestHours, 168)
+                && within(averageWeeklyWorkHours, 168) && within(elevatedAverageWeeklyWorkHours, 168)
+                && (!positive(elevatedAverageWeeklyWorkHours) || positive(averageWeeklyWorkHours)
+                        && elevatedAverageWeeklyWorkHours > averageWeeklyWorkHours)
+                && within(minimumWeeklyRestHours, 168)
                 && within(averageWeeklyRestHours, 168)
                 && (weeklyReferenceStart == null || weeklyAnchor() != null)
                 && within(minimumRestDaysPerWeek, 7) && within(minimumRestDaysPerMonth, 31)

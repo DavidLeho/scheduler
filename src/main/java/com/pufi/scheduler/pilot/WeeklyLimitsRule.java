@@ -35,8 +35,9 @@ final class WeeklyLimitsRule implements SolverRule {
         LocalDate periodEnd = reference.plusMonths(settings.months()).atDay(1);
         var catalog = schedule.problem.shiftTypes().stream().collect(Collectors.toMap(ShiftType::code, Function.identity()));
         for (var employee : schedule.problem.employees()) {
-            if (settings.averageWorkMinutes() != null) {
-                enforceWork(schedule, employee.id(), periodStart, monthStart, monthEnd, periodEnd, settings.averageWorkMinutes(), catalog);
+            Integer workLimit = settings.averageWorkLimit(employee.elevatedWeeklyHoursAllowed());
+            if (workLimit != null) {
+                enforceWork(schedule, employee.id(), periodStart, monthStart, monthEnd, periodEnd, workLimit, catalog);
             }
             if (settings.checksRest()) {
                 enforceRest(schedule, employee.id(), periodStart, monthStart, monthEnd, periodEnd, settings, catalog);

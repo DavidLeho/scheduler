@@ -187,6 +187,9 @@
                                                th:value="${rules == null ? null : rules.weeklyReferenceMonths()}"></label>
       <label>Átlagos heti munkaidő maximuma órában<input type="number" name="averageWeeklyWorkHours" min="0" max="168"
                                                     th:value="${rules == null ? null : rules.averageWeeklyWorkHours()}"></label>
+      <label>Emelt átlagos heti órakeret<input type="number" name="elevatedAverageWeeklyWorkHours" min="0" max="168"
+                                            th:value="${rules == null ? null : rules.elevatedAverageWeeklyWorkHours()}"></label>
+      <p class="manage-editor-wide">Az emelt keret az alapkeretnél magasabb. Csak az a dolgozó kapja meg, akinek a teljes időszakra érvényes megállapodása van erre.</p>
       <label>Heti egybefüggő pihenő minimuma órában<input type="number" name="minimumWeeklyRestHours" min="0" max="168"
                                                     th:value="${rules == null ? null : rules.minimumWeeklyRestHours()}"></label>
       <label>Heti pihenő átlagos minimuma órában<input type="number" name="averageWeeklyRestHours" min="0" max="168"

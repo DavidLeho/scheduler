@@ -56,7 +56,12 @@ public record PlanningProblem(YearMonth month, ZoneId zone, RuleProfile profile,
         return weekend ? RuleProfile.DayType.WEEKEND : RuleProfile.DayType.WEEKDAY;
     }
 
-    public record Employee(String id, Set<String> eligibleShiftCodes, boolean standbyEligible, Set<String> skills) {
+    public record Employee(String id, Set<String> eligibleShiftCodes, boolean standbyEligible, Set<String> skills,
+                           Boolean elevatedWeeklyHoursAllowed) {
+        public Employee(String id, Set<String> eligibleShiftCodes, boolean standbyEligible, Set<String> skills) {
+            this(id, eligibleShiftCodes, standbyEligible, skills, false);
+        }
+
         public Employee(String id, Set<String> eligibleShiftCodes, boolean standbyEligible) {
             this(id, eligibleShiftCodes, standbyEligible, Set.of());
         }
@@ -65,6 +70,7 @@ public record PlanningProblem(YearMonth month, ZoneId zone, RuleProfile profile,
             if (id == null || id.isBlank()) throw new IllegalArgumentException("Employee ID is required");
             eligibleShiftCodes = Set.copyOf(eligibleShiftCodes);
             skills = skills == null ? Set.of() : Set.copyOf(skills);
+            elevatedWeeklyHoursAllowed = Boolean.TRUE.equals(elevatedWeeklyHoursAllowed);
         }
 
         boolean canWork(ShiftType shift) {

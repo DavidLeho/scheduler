@@ -145,7 +145,13 @@ public record RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>
     }
 
     public record WeeklyLimits(int months, Integer averageWorkMinutes, Integer minimumRestMinutes,
-                               Integer averageRestMinutes, boolean standbyInterruptsRest, YearMonth anchor) {
+                               Integer averageRestMinutes, boolean standbyInterruptsRest, YearMonth anchor,
+                               Integer elevatedAverageWorkMinutes) {
+        public WeeklyLimits(int months, Integer averageWorkMinutes, Integer minimumRestMinutes,
+                            Integer averageRestMinutes, boolean standbyInterruptsRest, YearMonth anchor) {
+            this(months, averageWorkMinutes, minimumRestMinutes, averageRestMinutes, standbyInterruptsRest, anchor, null);
+        }
+
         public WeeklyLimits(int months, Integer averageWorkMinutes, Integer minimumRestMinutes,
                             Integer averageRestMinutes, boolean standbyInterruptsRest) {
             this(months, averageWorkMinutes, minimumRestMinutes, averageRestMinutes, standbyInterruptsRest, null);
@@ -158,9 +164,16 @@ public record RuleProfile(String id, Map<DayType, Map<ShiftType.Period, Integer>
         }
         public WeeklyLimits {
             if (months < 1 || months > 12 || !validWeeklyMinutes(averageWorkMinutes)
-                    || !validWeeklyMinutes(minimumRestMinutes) || !validWeeklyMinutes(averageRestMinutes)) {
+                    || !validWeeklyMinutes(minimumRestMinutes) || !validWeeklyMinutes(averageRestMinutes)
+                    || !validWeeklyMinutes(elevatedAverageWorkMinutes)
+                    || elevatedAverageWorkMinutes != null && (anchor == null || averageWorkMinutes == null
+                            || elevatedAverageWorkMinutes <= averageWorkMinutes)) {
                 throw new IllegalArgumentException("Invalid weekly limit or reference period");
             }
+        }
+
+        public Integer averageWorkLimit(boolean elevatedAllowed) {
+            return elevatedAllowed && elevatedAverageWorkMinutes != null ? elevatedAverageWorkMinutes : averageWorkMinutes;
         }
 
         public boolean checksRest() {
