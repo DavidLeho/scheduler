@@ -157,6 +157,95 @@
     grid-column: 1 / -1;
 }
 
+.profile-editor-form {
+    --profile-error-color: #ff9a9a;
+    --profile-error-background: #281e20;
+}
+
+.theme-colorful .profile-editor-form {
+    --profile-error-color: #ffb1cb;
+    --profile-error-background: #301e33;
+}
+
+.profile-rule-legend {
+    max-width: 100%;
+}
+
+.profile-rule-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-inline-start: 10px;
+    font-size: 0.875rem;
+    font-weight: normal;
+}
+
+.profile-rule-group:disabled > :not(legend) {
+    opacity: 0.55;
+}
+
+.profile-editor-form [data-profile-invalid] {
+    border-color: var(--profile-error-color);
+}
+
+.profile-editor-form :is(input, select)[aria-invalid="true"] {
+    outline: 1px solid var(--profile-error-color);
+    outline-offset: 2px;
+}
+
+.profile-save-errors {
+    padding: 14px;
+    border: 1px solid var(--profile-error-color);
+    border-radius: 10px;
+    background: var(--profile-error-background);
+}
+
+.profile-save-errors h4 {
+    margin: 0;
+    color: var(--profile-error-color);
+}
+
+.profile-save-errors ul {
+    display: grid;
+    gap: 8px;
+    padding: 0;
+    list-style: none;
+}
+
+.profile-save-errors li {
+    padding: 10px;
+    border: 1px solid var(--panel-border-color);
+    border-radius: 6px;
+    background: rgb(0 0 0 / 16%);
+}
+
+.profile-save-errors li p {
+    margin: 6px 0;
+}
+
+.profile-save-errors dl {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    align-items: baseline;
+    gap: 4px 12px;
+    margin: 8px 0 0;
+    overflow-wrap: anywhere;
+}
+
+.profile-save-errors dd,
+.profile-save-errors-note {
+    margin: 0;
+}
+
+.manage-card .profile-save-errors button {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: start;
+    text-decoration: underline;
+}
+
 .manage-editor-actions {
     display: flex;
     flex-wrap: wrap;

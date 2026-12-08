@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures/test.js';
 
@@ -60,7 +61,7 @@ test('saves and edits the rules of a team profile', async ({ management, page, t
   await rest.getByLabel('Pihenőnapok száma').fill('2');
   await rest.getByLabel('Preferencia súlya').fill('5');
   await rest.getByLabel(shift, { exact: true }).check();
-  await newProfile.getByRole('button', { name: 'Mentés' }).click();
+  await saveAndReload(page, newProfile);
 
   const profile = page.getByRole('button', { name: new RegExp(profileName) });
   await profile.click();
@@ -113,7 +114,7 @@ test('saves and edits the rules of a team profile', async ({ management, page, t
   await expect(savedRest.getByLabel('Preferencia súlya')).toHaveValue('5');
   await editor.getByLabel('Hétköznap nappal').fill('3');
   await editor.getByLabel('Irodai minimum hétvégén').fill('');
-  await editor.getByRole('button', { name: 'Mentés' }).click();
+  await saveAndReload(page, editor);
   await profile.click();
   await expect(editor.getByLabel('Hétköznap nappal')).toHaveValue('3');
   await expect(editor.getByLabel('Irodai minimum hétvégén')).toHaveValue('');
@@ -132,3 +133,154 @@ test('saves and edits the rules of a team profile', async ({ management, page, t
   await expect(employeeEditor.getByRole('combobox', { name: 'Csapat', exact: true }).locator('option:checked')).toHaveText(teamName);
   await expect(employeeEditor.getByLabel(shift, { exact: true })).toBeChecked();
 });
+
+test('persists rule switches and restores disabled draft values and selections', async ({ management, page, testData }) => {
+  const shift = await testData.createShift(12, { standby: true });
+  await management.open('profiles');
+  const draft = await newProfile(page, 'Switch persistence');
+  await expect(draft.getByRole('checkbox', { name: 'Szabály alkalmazása' })).toHaveCount(20);
+  const basic = draft.getByRole('group', { name: 'Alapadatok', exact: true });
+  await expect(basic.getByRole('checkbox', { name: 'Szabály alkalmazása' })).toHaveCount(0);
+
+  const group = draft.getByRole('group', { name: 'Készenléti minimum hétköznap', exact: true });
+  const applies = group.getByRole('checkbox', { name: 'Szabály alkalmazása' });
+  const day = group.getByRole('spinbutton', { name: 'Nappal' });
+  const type = group.getByRole('checkbox', { name: shift });
+  await day.fill('1001');
+  await type.check();
+  await applies.uncheck();
+  await expect(day).toBeDisabled();
+  await expect(type).toBeDisabled();
+  await expect(day.locator('..')).toHaveCSS('opacity', '0.55');
+  await applies.check();
+  await expect(day).toBeEnabled();
+  await expect(day).toHaveValue('1001');
+  await expect(type).toBeChecked();
+  await applies.uncheck();
+  await saveAndReload(page, draft);
+
+  const editor = await openProfile(page, 'Switch persistence');
+  const saved = editor.getByRole('group', { name: 'Készenléti minimum hétköznap', exact: true });
+  const savedApplies = saved.getByRole('checkbox', { name: 'Szabály alkalmazása' });
+  await expect(savedApplies).not.toBeChecked();
+  await expect(saved.getByRole('spinbutton', { name: 'Nappal' })).toHaveValue('1001');
+  await expect(saved.getByRole('checkbox', { name: shift })).toBeChecked();
+  await savedApplies.check();
+  await saved.getByRole('spinbutton', { name: 'Nappal' }).fill('2');
+  await saveAndReload(page, editor);
+  const reopened = await openProfile(page, 'Switch persistence');
+  const reenabled = reopened.getByRole('group', { name: 'Készenléti minimum hétköznap', exact: true });
+  await expect(reenabled.getByRole('checkbox', { name: 'Szabály alkalmazása' })).toBeChecked();
+  await expect(reenabled.getByRole('spinbutton', { name: 'Nappal' })).toHaveValue('2');
+});
+
+test('shows simultaneous field errors in the new profile and retains the complete draft', async ({ calendar, management, page, testData }) => {
+  const shift = await testData.createShift(12, { standby: true });
+  await calendar.open(2026, 11);
+  await calendar.themeToggle.click();
+  await page.setViewportSize({ width: 540, height: 900 });
+  await management.open('profiles');
+  const draft = await newProfile(page, 'Multiple profile errors');
+  const standby = draft.getByRole('group', { name: 'Készenléti minimum hétköznap', exact: true });
+  await standby.getByRole('checkbox', { name: shift }).check();
+  await standby.getByRole('checkbox', { name: 'Szabály alkalmazása' }).uncheck();
+  const holidayStandby = draft.getByRole('group', { name: 'Készenléti minimum ünnepnapon', exact: true });
+  await holidayStandby.getByRole('spinbutton', { name: 'Nappal' }).fill('2');
+  const target = draft.getByLabel('Irodai cél százalékban');
+  const tolerance = draft.getByLabel('Megengedett eltérés lefelé százalékpontban');
+  await target.fill('50');
+  await tolerance.fill('60');
+  await draft.getByRole('button', { name: 'Mentés' }).click();
+
+  const summary = draft.getByRole('region', { name: 'A szabályprofil nem menthető' });
+  await expect(summary).toBeVisible();
+  await expect(summary).toHaveCSS('background-color', 'rgb(48, 30, 51)');
+  await expect(summary.getByRole('status')).toHaveText('2 konfigurációs hiba található.');
+  await expect(summary.getByRole('listitem').filter({ hasText: 'Havi irodai arány' })).toContainText('60');
+  await expect(summary.getByRole('listitem').filter({ hasText: 'Készenléti minimum ünnepnapon' })).toContainText('2');
+  await expect(target).toHaveAttribute('aria-invalid', 'true');
+  await expect(holidayStandby).toHaveAttribute('data-profile-invalid', '');
+  await expect(holidayStandby).toHaveCSS('border-top-color', 'rgb(255, 177, 203)');
+  await summary.getByRole('button', { name: 'Irodai cél százalékban' }).click();
+  await expect(target).toBeFocused();
+  await expect(tolerance).toHaveValue('60');
+  await expect(draft.getByLabel('Profilnév')).toHaveValue('Multiple profile errors');
+  await expect(draft.getByRole('combobox', { name: 'Csapat', exact: true })).not.toHaveValue('');
+  await expect(standby.getByRole('checkbox', { name: shift })).toBeChecked();
+  await expect(standby.getByRole('checkbox', { name: 'Szabály alkalmazása' })).not.toBeChecked();
+  await expect(page.getByRole('button', { name: 'Multiple profile errors' })).toHaveCount(0);
+
+  await tolerance.fill('10');
+  await holidayStandby.getByRole('checkbox', { name: shift }).check();
+  await saveAndReload(page, draft);
+  await expect(page.getByRole('button', { name: 'Multiple profile errors' })).toBeVisible();
+});
+
+test('keeps an existing profile open with unsaved edits after validation and network failures', async ({ management, page }) => {
+  await management.open('profiles');
+  const draft = await newProfile(page, 'Original profile');
+  await saveAndReload(page, draft);
+  const editor = await openProfile(page, 'Original profile');
+
+  const profileName = editor.getByLabel('Profilnév');
+  const weekday = editor.getByLabel('Hétköznap nappal');
+  const group = editor.getByRole('group', { name: 'Havi munkaidőkeret', exact: true });
+  const applies = group.getByRole('checkbox', { name: 'Szabály alkalmazása' });
+  await profileName.fill('Unsaved profile name');
+  await weekday.fill('1001');
+  await group.getByLabel('Munkanapra jutó célóra').fill('8');
+  await applies.uncheck();
+  await editor.getByRole('button', { name: 'Mentés' }).click();
+
+  const summary = editor.getByRole('region', { name: 'A szabályprofil nem menthető' });
+  await expect(summary.getByRole('status')).toHaveText('1 konfigurációs hiba található.');
+  await expect(summary).toHaveCSS('background-color', 'rgb(40, 30, 32)');
+  await expect(weekday).toHaveValue('1001');
+  await expect(profileName).toHaveValue('Unsaved profile name');
+  await expect(applies).not.toBeChecked();
+  await expect(group.getByLabel('Munkanapra jutó célóra')).toHaveValue('8');
+
+  await page.route('**/planning-profiles', route => route.abort(), { times: 1 });
+  await weekday.fill('1');
+  await editor.getByRole('button', { name: 'Mentés' }).click();
+  await expect(summary.getByRole('status')).toContainText('A mentés eredménye nem ellenőrizhető');
+  await expect(profileName).toHaveValue('Unsaved profile name');
+  await expect(weekday).toHaveValue('1');
+  await expect(applies).not.toBeChecked();
+
+  await page.route('**/planning-profiles', route => route.fulfill({ status: 503, json: {} }), { times: 1 });
+  await editor.getByRole('button', { name: 'Mentés' }).click();
+  await expect(summary.getByRole('status')).toHaveText('A szerver nem tudta menteni a profilt.');
+  await expect(profileName).toHaveValue('Unsaved profile name');
+  await expect(applies).not.toBeChecked();
+
+  await page.reload();
+  const saved = await openProfile(page, 'Original profile');
+  await expect(saved.getByLabel('Hétköznap nappal')).toHaveValue('');
+  await expect(saved.getByRole('group', { name: 'Havi munkaidőkeret', exact: true })
+    .getByRole('checkbox', { name: 'Szabály alkalmazása' })).toBeChecked();
+});
+
+async function newProfile(page: Page, name: string): Promise<Locator> {
+  const teamName = `E2E Team ${randomUUID()}`;
+  await page.getByLabel('Csapatnév').fill(teamName);
+  await page.getByRole('button', { name: 'Csapat létrehozása' }).click();
+  await page.getByRole('button', { name: 'Új profil' }).click();
+  const editor = page.locator('#profile-editor-new');
+  await editor.getByRole('combobox', { name: 'Csapat', exact: true }).selectOption({ label: teamName });
+  await editor.getByLabel('Profilnév').fill(name);
+  return editor;
+}
+
+async function openProfile(page: Page, name: string): Promise<Locator> {
+  const button = page.getByRole('button', { name: new RegExp(name) });
+  await button.click();
+  return page.locator(`#${await button.getAttribute('aria-controls')}`);
+}
+
+async function saveAndReload(page: Page, editor: Locator): Promise<void> {
+  await Promise.all([
+    page.waitForEvent('framenavigated', frame => frame === page.mainFrame()),
+    editor.getByRole('button', { name: 'Mentés' }).click(),
+  ]);
+}

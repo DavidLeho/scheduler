@@ -39,9 +39,12 @@
   </div>
 </section>
 <section class="manage-workspace-editor" th:fragment="editor(profile)"
-         th:with="rules=${profile?.rules}" th:id="${profile == null ? 'profile-editor-new' : 'profile-editor-' + profile.id}" hidden>
+         th:with="rules=${profile?.rules},
+                  disabledGroups=${profile == null ? {} : profile.disabledGroups},
+                  editorKey=${profile == null ? 'profile-editor-new' : 'profile-editor-' + profile.id}"
+         th:id="${editorKey}" hidden>
   <h3 tabindex="-1" th:text="${profile == null ? 'Új szabályprofil' : profile.name}"></h3>
-  <form action="/planning-profiles" method="post">
+  <form action="/planning-profiles" method="post" class="profile-editor-form" data-profile-form novalidate>
     <input type="hidden" name="year" th:value="${year}">
     <input type="hidden" name="month" th:value="${month}">
     <input th:if="${profile != null}" type="hidden" name="id" th:value="${profile.id}">
@@ -56,19 +59,25 @@
         </select>
       </label>
       <p th:if="${profile != null}" th:text="${profile.team.name}"></p>
+        <label><input type="checkbox" name="holidayOverridesWeekend" value="true" th:checked="${rules != null and rules.holidayOverridesWeekend()}">Ünnepnap élvez elsőbbséget hétvégén</label>
     </fieldset>
-    <fieldset class="manage-editor-group">
-      <legend>Minimumlétszám (kötelező)</legend>
+    <fieldset class="manage-editor-group profile-rule-group"
+              th:with="group=${T(com.pufi.scheduler.planning.PlanningRuleGroup).STAFFING}"
+              th:attr="data-rule-group=${group.name()},aria-labelledby=|${editorKey}-${group.name()}|"
+              th:disabled="${disabledGroups.contains(group)}">
+      <legend th:replace="~{planning-profiles :: ruleLegend(${group}, ${editorKey}, ${disabledGroups})}"></legend>
         <label>Hétköznap nappal<input type="number" name="weekdayDay" min="0" max="1000" th:value="${rules == null ? null : rules.weekdayDay()}"></label>
         <label>Hétköznap éjjel<input type="number" name="weekdayNight" min="0" max="1000" th:value="${rules == null ? null : rules.weekdayNight()}"></label>
         <label>Hétvégén nappal<input type="number" name="weekendDay" min="0" max="1000" th:value="${rules == null ? null : rules.weekendDay()}"></label>
         <label>Hétvégén éjjel<input type="number" name="weekendNight" min="0" max="1000" th:value="${rules == null ? null : rules.weekendNight()}"></label>
         <label>Ünnepnap nappal<input type="number" name="holidayDay" min="0" max="1000" th:value="${rules == null ? null : rules.holidayDay()}"></label>
         <label>Ünnepnap éjjel<input type="number" name="holidayNight" min="0" max="1000" th:value="${rules == null ? null : rules.holidayNight()}"></label>
-        <label><input type="checkbox" name="holidayOverridesWeekend" value="true" th:checked="${rules != null and rules.holidayOverridesWeekend()}">Ünnepnap élvez elsőbbséget hétvégén</label>
     </fieldset>
-    <fieldset class="manage-editor-group">
-      <legend>Készséglefedettség</legend>
+    <fieldset class="manage-editor-group profile-rule-group"
+              th:with="group=${T(com.pufi.scheduler.planning.PlanningRuleGroup).SKILL_COVERAGE}"
+              th:attr="data-rule-group=${group.name()},aria-labelledby=|${editorKey}-${group.name()}|"
+              th:disabled="${disabledGroups.contains(group)}">
+      <legend th:replace="~{planning-profiles :: ruleLegend(${group}, ${editorKey}, ${disabledGroups})}"></legend>
       <input type="hidden" name="skillMinimumsSubmitted" value="true">
       <p class="manage-editor-wide">Készségenként minimum naponta vagy napszakonként. Üres mező vagy nulla esetén a minimum kikapcsol.</p>
       <fieldset class="manage-editor-group manage-editor-wide" th:each="skill : ${skillObjects}"
@@ -82,15 +91,21 @@
                                      th:value="${minimum != null and minimum.night() > 0 ? minimum.night() : null}"></label>
       </fieldset>
     </fieldset>
-    <fieldset class="manage-editor-group">
-      <legend>Irodai minimumlétszám (kötelező)</legend>
+    <fieldset class="manage-editor-group profile-rule-group"
+              th:with="group=${T(com.pufi.scheduler.planning.PlanningRuleGroup).OFFICE_STAFFING}"
+              th:attr="data-rule-group=${group.name()},aria-labelledby=|${editorKey}-${group.name()}|"
+              th:disabled="${disabledGroups.contains(group)}">
+      <legend th:replace="~{planning-profiles :: ruleLegend(${group}, ${editorKey}, ${disabledGroups})}"></legend>
       <p class="manage-editor-wide">Az adott napon irodai munkára beosztott dolgozók száma. Az üres vagy nulla érték kikapcsolja a minimumot.</p>
       <label>Irodai minimum hétköznap<input type="number" name="weekdayOffice" min="0" max="1000" th:value="${rules == null ? null : rules.weekdayOffice()}"></label>
       <label>Irodai minimum hétvégén<input type="number" name="weekendOffice" min="0" max="1000" th:value="${rules == null ? null : rules.weekendOffice()}"></label>
       <label>Irodai minimum ünnepnapon<input type="number" name="holidayOffice" min="0" max="1000" th:value="${rules == null ? null : rules.holidayOffice()}"></label>
     </fieldset>
-    <fieldset class="manage-editor-group">
-      <legend>Készenléti minimum hétköznap</legend>
+    <fieldset class="manage-editor-group profile-rule-group"
+              th:with="group=${T(com.pufi.scheduler.planning.PlanningRuleGroup).WEEKDAY_STANDBY}"
+              th:attr="data-rule-group=${group.name()},aria-labelledby=|${editorKey}-${group.name()}|"
+              th:disabled="${disabledGroups.contains(group)}">
+      <legend th:replace="~{planning-profiles :: ruleLegend(${group}, ${editorKey}, ${disabledGroups})}"></legend>
       <label>Nappal<input type="number" name="weekdayStandbyDay" min="0" max="1000" th:value="${rules == null ? null : rules.weekdayStandbyDay()}"></label>
       <label>Éjjel<input type="number" name="weekdayStandbyNight" min="0" max="1000" th:value="${rules == null ? null : rules.weekdayStandbyNight()}"></label>
       <div class="skill-checkboxes manage-editor-wide" role="group" aria-label="Készenléti műszaktípusok">
@@ -101,8 +116,11 @@
         </label>
       </div>
     </fieldset>
-    <fieldset class="manage-editor-group">
-      <legend>Készenléti minimum hétvégén</legend>
+    <fieldset class="manage-editor-group profile-rule-group"
+              th:with="group=${T(com.pufi.scheduler.planning.PlanningRuleGroup).WEEKEND_STANDBY}"
+              th:attr="data-rule-group=${group.name()},aria-labelledby=|${editorKey}-${group.name()}|"
+              th:disabled="${disabledGroups.contains(group)}">
+      <legend th:replace="~{planning-profiles :: ruleLegend(${group}, ${editorKey}, ${disabledGroups})}"></legend>
       <label>Nappal<input type="number" name="weekendStandbyDay" min="0" max="1000" th:value="${rules == null ? null : rules.weekendStandbyDay()}"></label>
       <label>Éjjel<input type="number" name="weekendStandbyNight" min="0" max="1000" th:value="${rules == null ? null : rules.weekendStandbyNight()}"></label>
       <div class="skill-checkboxes manage-editor-wide" role="group" aria-label="Készenléti műszaktípusok">
@@ -113,8 +131,11 @@
         </label>
       </div>
     </fieldset>
-    <fieldset class="manage-editor-group">
-      <legend>Készenléti minimum ünnepnapon</legend>
+    <fieldset class="manage-editor-group profile-rule-group"
+              th:with="group=${T(com.pufi.scheduler.planning.PlanningRuleGroup).HOLIDAY_STANDBY}"
+              th:attr="data-rule-group=${group.name()},aria-labelledby=|${editorKey}-${group.name()}|"
+              th:disabled="${disabledGroups.contains(group)}">
+      <legend th:replace="~{planning-profiles :: ruleLegend(${group}, ${editorKey}, ${disabledGroups})}"></legend>
       <label>Nappal<input type="number" name="holidayStandbyDay" min="0" max="1000" th:value="${rules == null ? null : rules.holidayStandbyDay()}"></label>
       <label>Éjjel<input type="number" name="holidayStandbyNight" min="0" max="1000" th:value="${rules == null ? null : rules.holidayStandbyNight()}"></label>
       <div class="skill-checkboxes manage-editor-wide" role="group" aria-label="Készenléti műszaktípusok">
@@ -125,14 +146,20 @@
         </label>
       </div>
     </fieldset>
-    <fieldset class="manage-editor-group">
-      <legend>Havi készenléti órakorlát</legend>
+    <fieldset class="manage-editor-group profile-rule-group"
+              th:with="group=${T(com.pufi.scheduler.planning.PlanningRuleGroup).MONTHLY_STANDBY_LIMIT}"
+              th:attr="data-rule-group=${group.name()},aria-labelledby=|${editorKey}-${group.name()}|"
+              th:disabled="${disabledGroups.contains(group)}">
+      <legend th:replace="~{planning-profiles :: ruleLegend(${group}, ${editorKey}, ${disabledGroups})}"></legend>
       <label>Maximum órában<input type="number" name="monthlyStandbyLimitHours" min="0" max="1000"
                                   th:value="${rules == null ? null : rules.monthlyStandbyLimitHours()}"></label>
       <p class="manage-editor-wide">Üres mező esetén nincs korlát. A nulla érték kizárja a pozitív készenléti órákat.</p>
     </fieldset>
-    <fieldset class="manage-editor-group">
-      <legend>Havi munkaidőkeret</legend>
+    <fieldset class="manage-editor-group profile-rule-group"
+              th:with="group=${T(com.pufi.scheduler.planning.PlanningRuleGroup).MONTHLY_WORK_HOURS}"
+              th:attr="data-rule-group=${group.name()},aria-labelledby=|${editorKey}-${group.name()}|"
+              th:disabled="${disabledGroups.contains(group)}">
+      <legend th:replace="~{planning-profiles :: ruleLegend(${group}, ${editorKey}, ${disabledGroups})}"></legend>
       <label>Munkanapra jutó célóra<input type="number" name="workdayHours" min="1" max="24"
                                       th:value="${rules == null ? null : rules.workdayHours()}"></label>
       <label>Megengedett hiány órában<input type="number" name="monthlyWorkShortfallHours" min="0" max="1000"
@@ -141,20 +168,35 @@
                                           th:value="${rules == null ? null : rules.monthlyWorkExcessHours()}"></label>
       <p class="manage-editor-wide">A célóra üres mezője kikapcsolja a keretet. Az üres eltérési mezők nulla órát jelentenek.</p>
     </fieldset>
-    <fieldset class="manage-editor-group">
-      <legend>Műszakok közötti pihenő (kötelező)</legend>
+    <fieldset class="manage-editor-group profile-rule-group"
+              th:with="group=${T(com.pufi.scheduler.planning.PlanningRuleGroup).ELAPSED_REST}"
+              th:attr="data-rule-group=${group.name()},aria-labelledby=|${editorKey}-${group.name()}|"
+              th:disabled="${disabledGroups.contains(group)}">
+      <legend th:replace="~{planning-profiles :: ruleLegend(${group}, ${editorKey}, ${disabledGroups})}"></legend>
         <label>Minimum percben<input type="number" name="elapsedRestMinutes" min="0" max="1440" th:value="${rules == null ? null : rules.elapsedRestMinutes()}"></label>
     </fieldset>
-    <fieldset class="manage-editor-group">
-      <legend>Műszak- és gördülő pihenőkorlátok</legend>
+    <fieldset class="manage-editor-group profile-rule-group"
+              th:with="group=${T(com.pufi.scheduler.planning.PlanningRuleGroup).MAXIMUM_SHIFT_LENGTH}"
+              th:attr="data-rule-group=${group.name()},aria-labelledby=|${editorKey}-${group.name()}|"
+              th:disabled="${disabledGroups.contains(group)}">
+      <legend th:replace="~{planning-profiles :: ruleLegend(${group}, ${editorKey}, ${disabledGroups})}"></legend>
       <label>Műszak maximális névleges hossza órában<input type="number" name="maximumShiftHours" min="1" max="24"
                                                         th:value="${rules == null ? null : rules.maximumShiftHours()}"></label>
+    </fieldset>
+    <fieldset class="manage-editor-group profile-rule-group"
+              th:with="group=${T(com.pufi.scheduler.planning.PlanningRuleGroup).CONSECUTIVE_REST}"
+              th:attr="data-rule-group=${group.name()},aria-labelledby=|${editorKey}-${group.name()}|"
+              th:disabled="${disabledGroups.contains(group)}">
+      <legend th:replace="~{planning-profiles :: ruleLegend(${group}, ${editorKey}, ${disabledGroups})}"></legend>
       <label>Két egymást követő pihenő minimuma órában<input type="number" name="consecutiveRestMinimumHours" min="1" max="48"
                                                           th:value="${rules == null ? null : rules.consecutiveRestMinimumHours()}"></label>
-      <p class="manage-editor-wide">A korlátok a normál munkavégzésre érvényesek. Az üres mező kikapcsolja az adott szabályt.</p>
+      <p class="manage-editor-wide">Az üres mező kikapcsolja a normál műszakokra vonatkozó korlátot.</p>
     </fieldset>
-    <fieldset class="manage-editor-group">
-      <legend>Havi műszakdarab-korlát</legend>
+    <fieldset class="manage-editor-group profile-rule-group"
+              th:with="group=${T(com.pufi.scheduler.planning.PlanningRuleGroup).MONTHLY_SHIFT_LIMITS}"
+              th:attr="data-rule-group=${group.name()},aria-labelledby=|${editorKey}-${group.name()}|"
+              th:disabled="${disabledGroups.contains(group)}">
+      <legend th:replace="~{planning-profiles :: ruleLegend(${group}, ${editorKey}, ${disabledGroups})}"></legend>
       <input type="hidden" name="monthlyShiftLimitsSubmitted" value="true">
       <p class="manage-editor-wide">Maximum dolgozónként, műszaktípusonként. Üres mező esetén nincs korlát, a nulla kizárja a típust.</p>
       <label th:each="shift : ${manageableShiftTypes}">
@@ -164,8 +206,30 @@
                th:value="${profile == null ? null : profile.monthlyShiftLimits.get(shift.id)}">
       </label>
     </fieldset>
-    <fieldset class="manage-editor-group">
-      <legend>Heti munkaidő és pihenő</legend>
+    <fieldset class="manage-editor-group profile-rule-group" data-rule-reference>
+      <legend>Heti elszámolási időszak</legend>
+      <label>Elszámolási időszak kezdőhónapja<input type="month" name="weeklyReferenceStart"
+                                              th:value="${rules == null ? null : rules.weeklyReferenceStart()}"></label>
+      <label>Heti átlagolási időszak hónapokban<input type="number" name="weeklyReferenceMonths" min="1" max="12"
+                                               th:value="${rules == null ? null : rules.weeklyReferenceMonths()}"></label>
+      <p class="manage-editor-wide">A kezdőhónaptól azonos hosszúságú időszakok követik egymást.</p>
+    </fieldset>
+    <fieldset class="manage-editor-group profile-rule-group"
+              th:with="group=${T(com.pufi.scheduler.planning.PlanningRuleGroup).WEEKLY_WORK_HOURS}"
+              th:attr="data-rule-group=${group.name()},aria-labelledby=|${editorKey}-${group.name()}|"
+              th:disabled="${disabledGroups.contains(group)}">
+      <legend th:replace="~{planning-profiles :: ruleLegend(${group}, ${editorKey}, ${disabledGroups})}"></legend>
+      <label>Átlagos heti munkaidő maximuma órában<input type="number" name="averageWeeklyWorkHours" min="0" max="168"
+                                                    th:value="${rules == null ? null : rules.averageWeeklyWorkHours()}"></label>
+      <label>Emelt átlagos heti órakeret<input type="number" name="elevatedAverageWeeklyWorkHours" min="0" max="168"
+                                            th:value="${rules == null ? null : rules.elevatedAverageWeeklyWorkHours()}"></label>
+      <p class="manage-editor-wide">Az emelt keret az alapkeretnél magasabb. Csak az a dolgozó kapja meg, akinek a teljes időszakra érvényes megállapodása van erre.</p>
+    </fieldset>
+    <fieldset class="manage-editor-group profile-rule-group"
+              th:with="group=${T(com.pufi.scheduler.planning.PlanningRuleGroup).WEEKLY_REST}"
+              th:attr="data-rule-group=${group.name()},aria-labelledby=|${editorKey}-${group.name()}|"
+              th:disabled="${disabledGroups.contains(group)}">
+      <legend th:replace="~{planning-profiles :: ruleLegend(${group}, ${editorKey}, ${disabledGroups})}"></legend>
       <label>Pihenő elszámolási módja
         <select name="restAccounting">
           <option value="CONTINUOUS" th:selected="${rules == null or rules.restAccounting().name() == 'CONTINUOUS'}">Egybefüggő heti pihenő</option>
@@ -181,25 +245,18 @@
       <label><input type="checkbox" name="vacationCountsAsRestDay" value="true"
                     th:checked="${rules != null and rules.vacationCountsAsRestDay()}">Szabadság beszámít pihenőnapnak</label>
       <p class="manage-editor-wide">A motor a kiválasztott heti pihenőmódot alkalmazza. A heti munkaidőmaximum mindkét módban beállítható.</p>
-      <label>Elszámolási időszak kezdőhónapja<input type="month" name="weeklyReferenceStart"
-                                              th:value="${rules == null ? null : rules.weeklyReferenceStart()}"></label>
-      <label>Heti átlagolási időszak hónapokban<input type="number" name="weeklyReferenceMonths" min="1" max="12"
-                                               th:value="${rules == null ? null : rules.weeklyReferenceMonths()}"></label>
-      <label>Átlagos heti munkaidő maximuma órában<input type="number" name="averageWeeklyWorkHours" min="0" max="168"
-                                                    th:value="${rules == null ? null : rules.averageWeeklyWorkHours()}"></label>
-      <label>Emelt átlagos heti órakeret<input type="number" name="elevatedAverageWeeklyWorkHours" min="0" max="168"
-                                            th:value="${rules == null ? null : rules.elevatedAverageWeeklyWorkHours()}"></label>
-      <p class="manage-editor-wide">Az emelt keret az alapkeretnél magasabb. Csak az a dolgozó kapja meg, akinek a teljes időszakra érvényes megállapodása van erre.</p>
       <label>Heti egybefüggő pihenő minimuma órában<input type="number" name="minimumWeeklyRestHours" min="0" max="168"
                                                     th:value="${rules == null ? null : rules.minimumWeeklyRestHours()}"></label>
       <label>Heti pihenő átlagos minimuma órában<input type="number" name="averageWeeklyRestHours" min="0" max="168"
                                                  th:value="${rules == null ? null : rules.averageWeeklyRestHours()}"></label>
       <label><input type="checkbox" name="standbyInterruptsWeeklyRest" value="true"
                     th:checked="${rules != null and rules.standbyInterruptsWeeklyRest()}">Készenlét megszakítja a heti pihenőt</label>
-      <p class="manage-editor-wide">A kezdőhónaptól azonos hosszúságú időszakok követik egymást. Üres vagy nulla határérték kikapcsolja az adott szabályt.</p>
     </fieldset>
-    <fieldset class="manage-editor-group">
-      <legend>Pihenőnapok kijelölt műszakok után</legend>
+    <fieldset class="manage-editor-group profile-rule-group"
+              th:with="group=${T(com.pufi.scheduler.planning.PlanningRuleGroup).CALENDAR_REST}"
+              th:attr="data-rule-group=${group.name()},aria-labelledby=|${editorKey}-${group.name()}|"
+              th:disabled="${disabledGroups.contains(group)}">
+      <legend th:replace="~{planning-profiles :: ruleLegend(${group}, ${editorKey}, ${disabledGroups})}"></legend>
         <label>Mód
           <select name="calendarRestMode">
             <option value="OFF" th:selected="${rules == null or rules.calendarRestMode().name() == 'OFF'}">Kikapcsolva</option>
@@ -218,26 +275,42 @@
         </label>
       </div>
     </fieldset>
-    <fieldset class="manage-editor-group">
-      <legend>Havi irodai arány</legend>
+    <fieldset class="manage-editor-group profile-rule-group"
+              th:with="group=${T(com.pufi.scheduler.planning.PlanningRuleGroup).OFFICE_SHARE}"
+              th:attr="data-rule-group=${group.name()},aria-labelledby=|${editorKey}-${group.name()}|"
+              th:disabled="${disabledGroups.contains(group)}">
+      <legend th:replace="~{planning-profiles :: ruleLegend(${group}, ${editorKey}, ${disabledGroups})}"></legend>
       <label>Irodai cél százalékban<input type="number" name="officeTargetPercent" min="1" max="100"
                                        th:value="${rules == null ? null : rules.officeTargetPercent()}"></label>
       <label>Megengedett eltérés lefelé százalékpontban<input type="number" name="officeTolerancePoints" min="0" max="100"
                                                           th:value="${rules == null ? null : rules.officeTolerancePoints()}"></label>
       <p class="manage-editor-wide">A cél mínusz az eltérés a kötelező minimum. A cél fölötti irodai arány megengedett.</p>
     </fieldset>
-    <fieldset class="manage-editor-group">
-      <legend>Havi terhelés kiegyenlítése</legend>
+    <fieldset class="manage-editor-group profile-rule-group"
+              th:with="group=${T(com.pufi.scheduler.planning.PlanningRuleGroup).MONTHLY_WORK_BALANCE}"
+              th:attr="data-rule-group=${group.name()},aria-labelledby=|${editorKey}-${group.name()}|"
+              th:disabled="${disabledGroups.contains(group)}">
+      <legend th:replace="~{planning-profiles :: ruleLegend(${group}, ${editorKey}, ${disabledGroups})}"></legend>
       <label>Munkaórák súlya<input type="number" name="workBalanceHoursWeight" min="0" max="1000"
                                 th:value="${rules == null ? null : rules.workBalanceHoursWeight()}"></label>
       <label>Műszakdarabszám súlya<input type="number" name="workBalanceShiftWeight" min="0" max="1000"
                                      th:value="${rules == null ? null : rules.workBalanceShiftWeight()}"></label>
+      <p class="manage-editor-wide">Az üres vagy nulla súly kikapcsolja az adott szempontot.</p>
+    </fieldset>
+    <fieldset class="manage-editor-group profile-rule-group"
+              th:with="group=${T(com.pufi.scheduler.planning.PlanningRuleGroup).STANDBY_BALANCE}"
+              th:attr="data-rule-group=${group.name()},aria-labelledby=|${editorKey}-${group.name()}|"
+              th:disabled="${disabledGroups.contains(group)}">
+      <legend th:replace="~{planning-profiles :: ruleLegend(${group}, ${editorKey}, ${disabledGroups})}"></legend>
       <label>Készenléti órák súlya<input type="number" name="standbyBalanceHoursWeight" min="0" max="1000"
                                       th:value="${rules == null ? null : rules.standbyBalanceHoursWeight()}"></label>
-      <p class="manage-editor-wide">Az üres vagy nulla súly kikapcsolja az adott szempontot. A munkaidő és a készenlét külön számít, percben.</p>
+      <p class="manage-editor-wide">Készenléti terhelés a jogosult dolgozók között, percben. Az üres vagy nulla súly kikapcsolja a szempontot.</p>
     </fieldset>
-    <fieldset class="manage-editor-group">
-      <legend>Többhavi hétvégi terhelés</legend>
+    <fieldset class="manage-editor-group profile-rule-group"
+              th:with="group=${T(com.pufi.scheduler.planning.PlanningRuleGroup).WEEKEND_BALANCE}"
+              th:attr="data-rule-group=${group.name()},aria-labelledby=|${editorKey}-${group.name()}|"
+              th:disabled="${disabledGroups.contains(group)}">
+      <legend th:replace="~{planning-profiles :: ruleLegend(${group}, ${editorKey}, ${disabledGroups})}"></legend>
       <label>Vizsgált hónapok száma<input type="number" name="weekendBalanceMonths" min="1" max="12"
                                        th:value="${rules == null ? null : rules.weekendBalanceMonths()}"></label>
       <label>Hétvégi munkaórák súlya<input type="number" name="weekendBalanceHoursWeight" min="0" max="1000"
@@ -246,8 +319,11 @@
                                              th:value="${rules == null ? null : rules.weekendBalanceShiftWeight()}"></label>
       <p class="manage-editor-wide">Az időszak tartalmazza a tervezett hónapot. A szombati és vasárnapi normál munkát számítja.</p>
     </fieldset>
-    <fieldset class="manage-editor-group">
-      <legend>Szabad vasárnapok</legend>
+    <fieldset class="manage-editor-group profile-rule-group"
+              th:with="group=${T(com.pufi.scheduler.planning.PlanningRuleGroup).SUNDAY_REST}"
+              th:attr="data-rule-group=${group.name()},aria-labelledby=|${editorKey}-${group.name()}|"
+              th:disabled="${disabledGroups.contains(group)}">
+      <legend th:replace="~{planning-profiles :: ruleLegend(${group}, ${editorKey}, ${disabledGroups})}"></legend>
         <label>Mód
           <select name="sundayRestMode">
             <option value="OFF" th:selected="${rules == null or rules.sundayRestMode().name() == 'OFF'}">Kikapcsolva</option>
@@ -260,11 +336,24 @@
         <label><input type="checkbox" name="standbyPreventsSundayRest" value="true" th:checked="${rules != null and rules.standbyPreventsSundayRest()}">Készenlét mellett nem szabad a vasárnap</label>
         <label><input type="checkbox" name="vacationCountsAsSundayRest" value="true" th:checked="${rules != null and rules.vacationCountsAsSundayRest()}">A szabadság szabad vasárnapnak számít</label>
     </fieldset>
+    <section class="profile-save-errors" data-profile-errors th:attr="aria-labelledby=|${editorKey}-errors|" hidden>
+      <h4 data-profile-errors-title tabindex="-1" th:id="|${editorKey}-errors|">A szabályprofil nem menthető</h4>
+      <p data-profile-errors-status role="status"></p>
+      <ul data-profile-errors-list></ul>
+      <p class="profile-save-errors-note">A megadott adatok megmaradtak. Javítsd a jelzett hibákat, majd próbáld újra a mentést.</p>
+    </section>
     <div class="manage-editor-actions">
       <button type="button" class="month-button" data-editor-cancel>Mégse</button>
       <button type="submit" class="month-button">Mentés</button>
     </div>
   </form>
 </section>
+<legend class="profile-rule-legend" th:fragment="ruleLegend(group, editorKey, disabledGroups)">
+  <span th:id="|${editorKey}-${group.name()}|" th:text="${group.label()}"></span>
+  <label class="profile-rule-switch">
+    <input type="checkbox" data-rule-switch th:checked="${!disabledGroups.contains(group)}">
+    Szabály alkalmazása
+  </label>
+</legend>
 </body>
 </html>
