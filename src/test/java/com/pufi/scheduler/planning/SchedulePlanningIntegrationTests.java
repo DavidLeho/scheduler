@@ -144,6 +144,74 @@ class SchedulePlanningIntegrationTests {
     }
 
     @Test
+    void reportsAllActiveProfileErrorsWithoutPartiallyEditingTheSavedProfile() throws Exception {
+        var team = teams.save(new PlanningTeam("Validation fixture"));
+        mvc.perform(groupSwitchForm(team)).andExpect(status().is3xxRedirection());
+        var profiles = context.getBean(TeamRuleProfileRepository.class);
+        var original = profiles.findAllByOrderByTeamNameAscNameAsc().stream()
+                .filter(row -> row.getTeam().getId().equals(team.getId())).findFirst().orElseThrow();
+        long id = original.getId();
+
+        mvc.perform(groupSwitchForm(team).param("id", Long.toString(id)).accept(MediaType.APPLICATION_JSON)
+                        .param("averageWeeklyWorkHours", "48").param("elevatedAverageWeeklyWorkHours", "44")
+                        .param("weeklyReferenceStart", "2040-01").param("weeklyReferenceMonths", "2")
+                        .param("weekdayStandbyDay", "1")
+                        .param("officeTargetPercent", "50").param("officeTolerancePoints", "60")
+                        .param("workdayHours", "not-an-hour"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.length()").value(4))
+                .andExpect(jsonPath("$.errors[0].fields[0].name").value("workdayHours"))
+                .andExpect(jsonPath("$.errors[0].fields[0].values[0]").value("not-an-hour"))
+                .andExpect(jsonPath("$.errors[2].fields[0].name").value("averageWeeklyWorkHours"))
+                .andExpect(jsonPath("$.errors[2].fields[1].values[0]").value("44"));
+        assertEquals(original.getRules(), profiles.findById(id).orElseThrow().getRules());
+        assertEquals(List.of(), storedDisabledGroups(id));
+    }
+
+    @Test
+    void savesOutOfRangeInactiveSettingsAndPreservesEarlierValuesOnUnparseableInput() throws Exception {
+        var team = teams.save(new PlanningTeam("Inactive validation fixture"));
+        mvc.perform(groupSwitchForm(team).accept(MediaType.APPLICATION_JSON).param("ruleGroupsSubmitted", "true")
+                        .param("disabledGroups", "OFFICE_SHARE", "WEEKDAY_STANDBY")
+                        .param("officeTargetPercent", "120").param("officeTolerancePoints", "140")
+                        .param("weekdayStandbyDay", "2"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.redirect").isString());
+        var profiles = context.getBean(TeamRuleProfileRepository.class);
+        var original = profiles.findAllByOrderByTeamNameAscNameAsc().stream()
+                .filter(row -> row.getTeam().getId().equals(team.getId())).findFirst().orElseThrow();
+        assertEquals(120, original.getRules().officeTargetPercent());
+        assertEquals(2, original.getRules().weekdayStandbyDay());
+        assertEquals(List.of("OFFICE_SHARE", "WEEKDAY_STANDBY"), storedDisabledGroups(original.getId()));
+
+        mvc.perform(groupSwitchForm(team).param("id", original.getId().toString()).accept(MediaType.APPLICATION_JSON)
+                        .param("officeTargetPercent", "malformed"))
+                .andExpect(status().isOk());
+        var updated = profiles.findById(original.getId()).orElseThrow();
+        assertEquals(120, updated.getRules().officeTargetPercent());
+        assertEquals(2, updated.getRules().weekdayStandbyDay());
+
+        mvc.perform(groupSwitchForm(team).param("id", original.getId().toString()).accept(MediaType.APPLICATION_JSON)
+                        .param("ruleGroupsSubmitted", "true").param("disabledGroups", "WEEKDAY_STANDBY")
+                        .param("officeTargetPercent", "120"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].fields[0].name").value("officeTargetPercent"));
+        assertEquals(List.of("OFFICE_SHARE", "WEEKDAY_STANDBY"), storedDisabledGroups(original.getId()));
+    }
+
+    @Test
+    void rejectsAProvableCrossGroupRestConflictOnlyWhenBothGroupsAreActive() throws Exception {
+        var team = teams.save(new PlanningTeam("Rest conflict fixture"));
+        var form = groupSwitchForm(team).accept(MediaType.APPLICATION_JSON)
+                .param("restAccounting", "DAYS").param("minimumRestDaysPerWeek", "7")
+                .param("weekdayOffice", "1").param("weekendOffice", "1").param("holidayOffice", "1")
+                .param("ruleGroupsSubmitted", "true");
+        mvc.perform(form).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].fields[0].group").value("Heti pihenő"))
+                .andExpect(jsonPath("$.errors[0].fields[1].group").value("Irodai minimumlétszám"));
+        mvc.perform(form.param("disabledGroups", "OFFICE_STAFFING")).andExpect(status().isOk());
+    }
+
+    @Test
     void keepsPreviewReadOnlyAndAddsOnlyMissingWorkWhenAccepted() throws Exception {
         YearMonth month = YearMonth.of(2031, 4);
         Assignment manual = add(firstEmployee, month.atDay(1), "A");
