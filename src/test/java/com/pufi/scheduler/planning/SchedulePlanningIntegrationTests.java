@@ -102,6 +102,48 @@ class SchedulePlanningIntegrationTests {
     }
 
     @Test
+    void teamSolverAppliesReenabledStaffingAndAlwaysEnforcesCalendarRest() throws Exception {
+        var team = teams.save(new PlanningTeam("Solver switches fixture"));
+        var normal = new ShiftType("SWITCH8", 8, false, false, false, "");
+        normal.setPlanningDetails(new ShiftPlanningDetails(LocalTime.of(8, 0), LocalTime.of(16, 0),
+                false, 8.0, null, true, false));
+        normal = shiftTypes.save(normal);
+        var extended = new ShiftType("SWITCH24", 24, false, false, false, "");
+        extended.setPlanningDetails(new ShiftPlanningDetails(LocalTime.of(8, 0), LocalTime.of(8, 0),
+                true, 24.0, null, true, true));
+        extended = shiftTypes.save(extended);
+        var person = new Employee("Solver switches employee", List.of(), 0);
+        person.configurePlanning(team, Set.of(normal.getId(), extended.getId()), false);
+        person = employees.save(person);
+        assignments.save(new Assignment(person, "2040-05-31", Assignment.LAYER_NORMAL, extended));
+        var conflict = assignments.save(new Assignment(person, "2040-06-02", Assignment.LAYER_NORMAL, normal));
+
+        mvc.perform(solverSwitchForm(team).param("disabledGroups", "STAFFING", "CALENDAR_REST"))
+                .andExpect(status().is3xxRedirection());
+        var profile = context.getBean(TeamRuleProfileRepository.class).findAllByOrderByTeamNameAscNameAsc().stream()
+                .filter(row -> row.getTeam().getId().equals(team.getId())).findFirst().orElseThrow();
+        var preview = get("/schedule-planning/team-preview").param("year", "2040").param("month", "6")
+                .param("teamId", team.getId().toString()).param("profileId", profile.getId().toString());
+        mvc.perform(preview).andExpect(jsonPath("$.status").value("INFEASIBLE"));
+
+        assignments.deleteById(conflict.getId());
+        mvc.perform(preview).andExpect(jsonPath("$.status").value("OPTIMAL"))
+                .andExpect(jsonPath("$.suggestions").isEmpty());
+
+        mvc.perform(solverSwitchForm(team).param("id", profile.getId().toString())
+                        .param("disabledGroups", "CALENDAR_REST"))
+                .andExpect(status().is3xxRedirection());
+        mvc.perform(preview).andExpect(jsonPath("$.status").value("INFEASIBLE"));
+    }
+
+    private MockHttpServletRequestBuilder solverSwitchForm(PlanningTeam team) {
+        return post("/planning-profiles").param("teamId", team.getId().toString())
+                .param("year", "2040").param("month", "6").param("name", "Solver switches")
+                .param("weekdayDay", "2").param("calendarRestMode", "OFF").param("sundayRestMode", "OFF")
+                .param("ruleGroupsSubmitted", "true");
+    }
+
+    @Test
     void keepsPreviewReadOnlyAndAddsOnlyMissingWorkWhenAccepted() throws Exception {
         YearMonth month = YearMonth.of(2031, 4);
         Assignment manual = add(firstEmployee, month.atDay(1), "A");

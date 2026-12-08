@@ -115,7 +115,8 @@ public class TeamSchedulePlanningService {
     }
 
     private Snapshot snapshot(YearMonth month, TeamRuleProfile profile, List<Employee> members) {
-        RuleProfile rules = TeamPlanningInput.rules(profile, skills.findAllById(profile.getSkillMinimums().keySet()));
+        RuleProfile rules = TeamPlanningInput.rules(profile, profile.getDisabledGroups().contains(PlanningRuleGroup.SKILL_COVERAGE)
+                ? List.of() : skills.findAllById(profile.getSkillMinimums().keySet()));
         int context = Math.max(MandatoryRestRule.REST_DAYS, rules.calendarRest().policy().mode() == RuleProfile.Mode.OFF
                 ? 0 : rules.calendarRest().days());
         context = Math.max(context, rules.shiftLimits().contextDays());

@@ -1,5 +1,7 @@
 package com.pufi.scheduler.planning;
 
+import static com.pufi.scheduler.planning.PlanningRuleGroup.*;
+
 import com.pufi.scheduler.ShiftPlanningDetails;
 import com.pufi.scheduler.Skill;
 import java.util.List;
@@ -23,35 +25,53 @@ final class TeamPlanningInput {
 
     static RuleProfile rules(TeamRuleProfile profile, List<Skill> skills) {
         PlanningRules settings = profile.getRules();
-        Policy calendar = policy(settings.calendarRestMode(), settings.calendarRestWeight());
+        var disabled = profile.getDisabledGroups();
+        Policy off = new Policy(Mode.OFF, 0);
+        Policy calendar = disabled.contains(CALENDAR_REST) ? off : policy(settings.calendarRestMode(), settings.calendarRestWeight());
+        Policy sunday = disabled.contains(SUNDAY_REST) ? off : policy(settings.sundayRestMode(), settings.sundayRestWeight());
+        Integer standbyLimit = enabledValue(disabled, MONTHLY_STANDBY_LIMIT, settings.monthlyStandbyLimitHours());
+        Integer workdayHours = enabledValue(disabled, MONTHLY_WORK_HOURS, settings.workdayHours());
+        Integer officeTarget = enabledValue(disabled, OFFICE_SHARE, settings.officeTargetPercent());
         Set<String> triggers = calendar.mode() == Mode.OFF ? Set.of() : profile.getRestTriggerShiftIds().stream()
                 .map(String::valueOf).collect(Collectors.toUnmodifiableSet());
-        return new RuleProfile(profile.getId().toString(), Map.of(
+        return new RuleProfile(profile.getId().toString(), disabled.contains(STAFFING) ? Map.of() : Map.of(
                 DayType.WEEKDAY, minimums(settings.weekdayDay(), settings.weekdayNight()),
                 DayType.WEEKEND, minimums(settings.weekendDay(), settings.weekendNight()),
                 DayType.HOLIDAY, minimums(settings.holidayDay(), settings.holidayNight())),
                 settings.holidayOverridesWeekend(),
-                new RuleProfile.ElapsedRest(new Policy(settings.elapsedRestMinutes() == null ? Mode.OFF : Mode.REQUIRED, 0),
-                        value(settings.elapsedRestMinutes()), Set.of(Kind.WORK)),
-                new CalendarRest(calendar, value(settings.calendarRestDays()), triggers,
-                        settings.calendarRestBlocksStandby() ? Set.of(Kind.WORK, Kind.STANDBY) : Set.of(Kind.WORK)),
-                new RuleProfile.SundayRest(policy(settings.sundayRestMode(), settings.sundayRestWeight()),
-                        value(settings.sundayRestMinimum()), settings.standbyPreventsSundayRest(),
-                        settings.vacationCountsAsSundayRest()),
-                Map.of(DayType.WEEKDAY, value(settings.weekdayOffice()),
+                elapsedRest(enabledValue(disabled, ELAPSED_REST, settings.elapsedRestMinutes())),
+                new CalendarRest(calendar, disabled.contains(CALENDAR_REST) ? 0 : value(settings.calendarRestDays()), triggers,
+                        !disabled.contains(CALENDAR_REST) && settings.calendarRestBlocksStandby()
+                                ? Set.of(Kind.WORK, Kind.STANDBY) : Set.of(Kind.WORK)),
+                new RuleProfile.SundayRest(sunday, disabled.contains(SUNDAY_REST) ? 0 : value(settings.sundayRestMinimum()),
+                        !disabled.contains(SUNDAY_REST) && settings.standbyPreventsSundayRest(),
+                        !disabled.contains(SUNDAY_REST) && settings.vacationCountsAsSundayRest()),
+                disabled.contains(OFFICE_STAFFING) ? Map.of() : Map.of(DayType.WEEKDAY, value(settings.weekdayOffice()),
                         DayType.WEEKEND, value(settings.weekendOffice()),
-                        DayType.HOLIDAY, value(settings.holidayOffice())), standbyCoverage(profile),
-                settings.monthlyStandbyLimitHours() == null ? null : settings.monthlyStandbyLimitHours() * 60,
-                settings.workdayHours() == null ? null : new RuleProfile.MonthlyWork(
-                        settings.workdayHours() * 60, value(settings.monthlyWorkShortfallHours()) * 60,
+                        DayType.HOLIDAY, value(settings.holidayOffice())), standbyCoverage(profile, disabled),
+                minutes(standbyLimit),
+                workdayHours == null ? null : new RuleProfile.MonthlyWork(
+                        workdayHours * 60, value(settings.monthlyWorkShortfallHours()) * 60,
                         value(settings.monthlyWorkExcessHours()) * 60),
-                new RuleProfile.ShiftLimits(minutes(settings.maximumShiftHours()),
-                        minutes(settings.consecutiveRestMinimumHours()), monthlyShiftLimits(profile)),
-                settings.officeTargetPercent() == null ? null : new RuleProfile.OfficeShare(
-                        settings.officeTargetPercent(), value(settings.officeTolerancePoints())),
-                new RuleProfile.WorkloadBalance(value(settings.workBalanceHoursWeight()),
-                        value(settings.workBalanceShiftWeight()), weekendBalance(settings),
-                        value(settings.standbyBalanceHoursWeight())), weeklyLimits(settings), skillMinimums(profile, skills), restDays(settings));
+                new RuleProfile.ShiftLimits(minutes(enabledValue(disabled, MAXIMUM_SHIFT_LENGTH, settings.maximumShiftHours())),
+                        minutes(enabledValue(disabled, CONSECUTIVE_REST, settings.consecutiveRestMinimumHours())),
+                        disabled.contains(MONTHLY_SHIFT_LIMITS) ? Map.of() : monthlyShiftLimits(profile)),
+                officeTarget == null ? null : new RuleProfile.OfficeShare(officeTarget, value(settings.officeTolerancePoints())),
+                new RuleProfile.WorkloadBalance(value(enabledValue(disabled, MONTHLY_WORK_BALANCE, settings.workBalanceHoursWeight())),
+                        value(enabledValue(disabled, MONTHLY_WORK_BALANCE, settings.workBalanceShiftWeight())),
+                        disabled.contains(WEEKEND_BALANCE) ? null : weekendBalance(settings),
+                        value(enabledValue(disabled, STANDBY_BALANCE, settings.standbyBalanceHoursWeight()))),
+                weeklyLimits(settings, disabled), disabled.contains(SKILL_COVERAGE) ? Map.of() : skillMinimums(profile, skills),
+                disabled.contains(WEEKLY_REST) ? null : restDays(settings));
+    }
+
+    private static Integer enabledValue(Set<PlanningRuleGroup> disabled, PlanningRuleGroup group, Integer amount) {
+        return disabled.contains(group) ? null : amount;
+    }
+
+    private static RuleProfile.ElapsedRest elapsedRest(Integer minutes) {
+        var policy = new Policy(minutes == null ? Mode.OFF : Mode.REQUIRED, 0);
+        return new RuleProfile.ElapsedRest(policy, value(minutes), Set.of(Kind.WORK));
     }
 
     private static Map<String, Integer> monthlyShiftLimits(TeamRuleProfile profile) {
@@ -77,13 +97,15 @@ final class TeamPlanningInput {
                 settings.standbyCountsAsRestDay(), settings.vacationCountsAsRestDay());
     }
 
-    private static RuleProfile.WeeklyLimits weeklyLimits(PlanningRules settings) {
-        Integer work = positiveMinutes(settings.averageWeeklyWorkHours());
-        Integer minimumRest = settings.countsRestDays() ? null : positiveMinutes(settings.minimumWeeklyRestHours());
-        Integer averageRest = settings.countsRestDays() ? null : positiveMinutes(settings.averageWeeklyRestHours());
+    private static RuleProfile.WeeklyLimits weeklyLimits(PlanningRules settings, Set<PlanningRuleGroup> disabled) {
+        Integer work = positiveMinutes(enabledValue(disabled, WEEKLY_WORK_HOURS, settings.averageWeeklyWorkHours()));
+        boolean continuousRest = !disabled.contains(WEEKLY_REST) && !settings.countsRestDays();
+        Integer minimumRest = continuousRest ? positiveMinutes(settings.minimumWeeklyRestHours()) : null;
+        Integer averageRest = continuousRest ? positiveMinutes(settings.averageWeeklyRestHours()) : null;
+        Integer elevated = positiveMinutes(enabledValue(disabled, WEEKLY_WORK_HOURS, settings.elevatedAverageWeeklyWorkHours()));
         return work == null && minimumRest == null && averageRest == null ? null : new RuleProfile.WeeklyLimits(
-                settings.weeklyReferenceMonths(), work, minimumRest, averageRest, settings.standbyInterruptsWeeklyRest(),
-                settings.weeklyAnchor(), positiveMinutes(settings.elevatedAverageWeeklyWorkHours()));
+                settings.weeklyReferenceMonths(), work, minimumRest, averageRest,
+                !disabled.contains(WEEKLY_REST) && settings.standbyInterruptsWeeklyRest(), settings.weeklyAnchor(), elevated);
     }
 
     private static Integer positiveMinutes(Integer hours) {
@@ -97,14 +119,15 @@ final class TeamPlanningInput {
                 settings.weekendBalanceMonths(), hours, shifts);
     }
 
-    private static Map<DayType, RuleProfile.StandbyCoverage> standbyCoverage(TeamRuleProfile profile) {
+    private static Map<DayType, RuleProfile.StandbyCoverage> standbyCoverage(TeamRuleProfile profile,
+                                                                          Set<PlanningRuleGroup> disabled) {
         var settings = profile.getRules();
         Map<DayType, RuleProfile.StandbyCoverage> coverage = new EnumMap<>(DayType.class);
-        addStandby(coverage, DayType.WEEKDAY, settings.weekdayStandbyDay(), settings.weekdayStandbyNight(),
+        if (!disabled.contains(WEEKDAY_STANDBY)) addStandby(coverage, DayType.WEEKDAY, settings.weekdayStandbyDay(), settings.weekdayStandbyNight(),
                 profile.getWeekdayStandbyShiftIds());
-        addStandby(coverage, DayType.WEEKEND, settings.weekendStandbyDay(), settings.weekendStandbyNight(),
+        if (!disabled.contains(WEEKEND_STANDBY)) addStandby(coverage, DayType.WEEKEND, settings.weekendStandbyDay(), settings.weekendStandbyNight(),
                 profile.getWeekendStandbyShiftIds());
-        addStandby(coverage, DayType.HOLIDAY, settings.holidayStandbyDay(), settings.holidayStandbyNight(),
+        if (!disabled.contains(HOLIDAY_STANDBY)) addStandby(coverage, DayType.HOLIDAY, settings.holidayStandbyDay(), settings.holidayStandbyNight(),
                 profile.getHolidayStandbyShiftIds());
         return coverage;
     }
