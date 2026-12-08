@@ -1,6 +1,6 @@
 # Testing and QA
 
-The project has twenty JUnit Jupiter tests across four classes and twenty-four Playwright Chromium tests. Java tests cover context startup, assignment writes and monthly clearing, mandatory rest, shift planning details and preview acceptance. Browser tests cover core workflows from the calendar and management pages. See [Business rules](BUSINESS_RULES.md) for rule identifiers and [Architecture](ARCHITECTURE.md) for the HTTP and persistence flow.
+The project has 27 JUnit Jupiter tests across four classes in the Spring application, 32 CP-SAT acceptance tests in the separate pilot, and 27 Playwright Chromium tests. See [Business rules](BUSINESS_RULES.md) for rule identifiers and [Architecture](ARCHITECTURE.md) for the HTTP and persistence flow.
 
 ## Execution
 
@@ -17,8 +17,8 @@ Surefire writes XML and text reports to `target/surefire-reports/`.
 
 ## Frameworks, isolation and fixtures
 
-- [pom.xml](pom.xml) declares Spring Boot's Thymeleaf and Web MVC test starters in test scope. JUnit Jupiter executes tests, Spring Boot Test loads the application context, and Spring MVC Test supplies MockMvc. Maven Surefire runs both test classes.
-- Both classes use `@SpringBootTest` with `jdbc:h2:mem:scheduler-test` and Hibernate `create-drop`. Hibernate builds the tables and the production SQL initializer adds the unique constraint. The tests exercise neither file-based startup updates nor a developer's persistent database.
+- [pom.xml](pom.xml) declares Spring Boot's Thymeleaf and Web MVC test starters in test scope. Maven Surefire runs JUnit Jupiter. Spring Boot Test loads the application context and Spring MVC Test supplies MockMvc.
+- The Spring Boot tests use `jdbc:h2:mem:scheduler-test` and Hibernate `create-drop`. Hibernate builds the tables and the production SQL initializer adds the assignment uniqueness constraint. The file-based schema check is a separate manual verification against a disposable copy.
 - [AssignmentIntegrationTests](src/test/java/com/pufi/scheduler/AssignmentIntegrationTests.java) builds MockMvc from the real web application context. Requests go through binding, the controller, transactions, repositories and H2 without opening a browser or network socket.
 - Each test creates its own synthetic employee and shift types. Startup-seeded system shifts supply `-` and `SZ`. Assignment requests commit normally and repositories inspect persisted results. Test isolation depends on per-test employee IDs and the in-memory context lifecycle, so fixtures should avoid assertions against global row counts.
 
@@ -39,9 +39,11 @@ Surefire writes XML and text reports to `target/surefire-reports/`.
 
 Sources are [context test](src/test/java/com/pufi/scheduler/SchedulerApplicationTests.java) and [assignment integration tests](src/test/java/com/pufi/scheduler/AssignmentIntegrationTests.java).
 
-The separate [configurable planning pilot](planning-pilot/README.md) runs its own acceptance tests with `.\mvnw.cmd -f planning-pilot/pom.xml test`. Its tests solve a synthetic roster with two profiles and do not start Spring or open a database.
+The separate [configurable planning pilot](planning-pilot/README.md) runs with `.\mvnw.cmd -f planning-pilot/pom.xml test`. It uses synthetic rosters without Spring or a database. The rule-switch acceptance case verifies that an omitted office coverage constraint leaves mandatory calendar rest in effect.
 
 [SchedulePlanningIntegrationTests](src/test/java/com/pufi/scheduler/planning/SchedulePlanningIntegrationTests.java) verifies read-only deterministic preview, preservation of existing work and rest markers, rejection of stale or repeated acceptance, and rest from the preceding month. [MandatoryRestRuleTests](src/test/java/com/pufi/scheduler/planning/MandatoryRestRuleTests.java) checks the rule in isolation with synthetic planning entries.
+
+The profile cases in the same integration class cover legacy activation defaults, saved switches and values, several concurrent validation errors, inactive invalid values, a provable rest/office conflict, and stale preview rejection after a switch change. One test injects an isolated H2 constraint violation and checks that the original profile name, rules, version and switch rows survive. For a focused run, use `.\mvnw.cmd "-Dtest=SchedulePlanningIntegrationTests" test`.
 
 ## Playwright E2E
 
@@ -104,7 +106,7 @@ test('BR-012 saves a normal shift', async ({ calendar, testData }) => {
 | Spec | Tests and rules |
 | --- | --- |
 | [calendar.spec.ts](e2e/tests/calendar.spec.ts) | Calendar load and both directions of navigation across December–January (BR-017), plus theme and palette persistence, shared accents and mobile palette selection (BR-023). |
-| [planning-profiles.spec.ts](e2e/tests/planning-profiles.spec.ts) | Creates and edits a team rule profile, verifies office minimum, per-type monthly cap and standby balance weight persistence and confirms employee team membership and eligible shift types. |
+| [planning-profiles.spec.ts](e2e/tests/planning-profiles.spec.ts) | Profile creation and editing, switch persistence, retained inactive values and shift selections, multiple field errors, keyboard focus, both themes, and draft retention after validation, network and server failures (BR-050 and BR-051). |
 | [office-hours.spec.ts](e2e/tests/office-hours.spec.ts) | Credited office hours and share, exclusions, missing credit, immediate updates, column visibility and reload (BR-034). |
 | [work-agreements.spec.ts](e2e/tests/work-agreements.spec.ts) | Validates registration, the separate permission flags and retained revocation history (BR-047). |
 | [management.spec.ts](e2e/tests/management.spec.ts) | Employee creation with a vacation allocation (BR-002), skill editing and cancellation, shift planning field persistence, and creating a shift and canceling an unsaved edit in the narrow layout (BR-007). |
@@ -144,6 +146,7 @@ Run against a disposable H2 datasource with synthetic records. These are instruc
 - [ ] Switch dark/colorful themes and reload. Hide and restore left and summary columns. Verify row highlighting, sticky headers, keyboard focus and horizontal scroll.
 - [ ] Check at approximately 320, 900 and 1600 px and in a short viewport. Exercise the dropdowns, scroll containers and management panels.
 - [ ] Interrupt a save or load request and observe the feedback and persisted state. Record console-only behavior as a gap.
+- [ ] In a rule profile, switch off one standby group, save and reopen the editor. Verify that its values and selections return when re-enabled. Submit two active configuration errors, use a field link in the error summary, and retry after correcting the values.
 - [ ] Export from management. Verify filename, all four sheets, full-data scope and assignment flags using synthetic data.
 
 ## Missing automation and candidates

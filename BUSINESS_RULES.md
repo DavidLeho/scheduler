@@ -462,6 +462,24 @@ A team profile can configure an optional elevated weekly average work limit abov
 
 **Source.** [TeamSchedulePlanningService](src/main/java/com/pufi/scheduler/planning/TeamSchedulePlanningService.java) and [WeeklyLimitsRule](src/main/java/com/pufi/scheduler/pilot/WeeklyLimitsRule.java). The integration test verifies a full two-month period, partial permission, independent flags, and withdrawal on the last day.
 
+### BR-050 — Activate rule groups per profile
+
+Each configurable profile group has an “Apply rule” switch. Switching off a group preserves its values and choices. The planner skips its constraints, preferences and shift selections. Switching on the group makes its values available for editing and applies them after a valid save. Existing profiles retain their original modes and values. Global rules such as mandatory two-day rest and extended-shift authorization continue to apply.
+
+The weekday, weekend and holiday standby groups are independent. The weekly rest group retains the choice of continuous rest or counting rest days. Weekly work and continuous weekly rest can use the same reference period. Holiday precedence is shared across coverage groups.
+
+**Example.** A weekday standby minimum of two with a selected shift type can be switched off and saved. The profile keeps both settings. After the group is re-enabled and saved, generation requires the two staff members again.
+
+**Source and coverage.** [TeamRuleProfile](src/main/java/com/pufi/scheduler/planning/TeamRuleProfile.java), [TeamPlanningInput](src/main/java/com/pufi/scheduler/planning/TeamPlanningInput.java), [CP-SAT acceptance tests](planning-pilot/src/test/java/com/pufi/scheduler/pilot/CombinedPlanningAcceptanceTests.java) and [profile browser tests](e2e/tests/planning-profiles.spec.ts).
+
+### BR-051 — Validate and save the complete profile
+
+The server validates active settings together, including dependency checks and contradictions it can prove from the configuration. The editor lists the affected groups, fields, submitted values and reasons in Hungarian. A rejected or rolled-back save leaves the persisted profile intact. If the editor cannot confirm a save, the draft stays open. A saved change to activation invalidates an outstanding preview. The planner diagnoses feasibility for a specific month using the team, eligible shift types, holidays and existing assignments.
+
+**Example.** A seven-day weekly rest minimum and a positive office headcount on all day types conflict at save time. A valid office minimum that exceeds the number of eligible staff on a particular date is reported during generation.
+
+**Source and coverage.** [PlanningProfileValidation](src/main/java/com/pufi/scheduler/planning/PlanningProfileValidation.java), [profile integration tests](src/test/java/com/pufi/scheduler/planning/SchedulePlanningIntegrationTests.java) and [profile browser tests](e2e/tests/planning-profiles.spec.ts).
+
 ## Unresolved product questions
 
 - The stored vacation allocation and selected-month balance do not establish an annual accounting policy. Carryover, cross-month deduction and approval requirements need a product decision.

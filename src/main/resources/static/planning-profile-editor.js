@@ -70,6 +70,15 @@ for (const form of document.querySelectorAll("[data-profile-form]")) {
         return value || "Üres";
     }
 
+    function userLabel(field, control) {
+        if (!control || !field.name.includes("[")) return field.label;
+        const label = control.getAttribute("aria-label");
+        if (label) return label;
+        const fieldset = control.closest("fieldset");
+        const skill = fieldset?.matches("[data-rule-group]") ? null : fieldset?.querySelector(":scope > legend");
+        return skill ? `${skill.textContent.trim()} – ${field.label}` : field.label;
+    }
+
     function renderProblems(problems, failure) {
         clearErrors();
         errors.hidden = false;
@@ -99,9 +108,7 @@ for (const form of document.querySelectorAll("[data-profile-form]")) {
 
                 const label = document.createElement("dt");
                 const target = controls.find(control => !control.disabled);
-                const labelText = field.name.includes("[") && target
-                    ? target.getAttribute("aria-label") || field.label
-                    : field.label;
+                const labelText = userLabel(field, target);
                 if (target) {
                     const jump = document.createElement("button");
                     jump.type = "button";

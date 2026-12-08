@@ -113,6 +113,37 @@ class CombinedPlanningAcceptanceTests {
         assertTrue(result.placements().isEmpty());
     }
 
+    @Test
+    void inactiveOfficeCoverageDoesNotRemoveTheSharedCalendarRestConstraint() {
+        var off = new RuleProfile.Policy(RuleProfile.Mode.OFF, 0);
+        var elapsed = new RuleProfile.ElapsedRest(off, 0, Set.of(Kind.WORK));
+        var afterShift = new RuleProfile.CalendarRest(off, 0, Set.of(), Set.of(Kind.WORK));
+        var sunday = new RuleProfile.SundayRest(off, 0, false, false);
+        var officeOff = new RuleProfile("office-off", Map.of(), true, elapsed, afterShift, sunday, Map.of());
+        var officeOn = new RuleProfile("office-on", Map.of(), true, elapsed, afterShift, sunday,
+                Map.of(DayType.HOLIDAY, 1));
+        var staff = List.of(new Employee("E0", Set.of("LONG", "DAY"), false));
+        var catalog = List.of(SHIFTS.get("LONG"), SHIFTS.get("DAY"));
+        var planningDay = MONTH.atDay(1);
+        var priorLong = new Placement("E0", planningDay.minusDays(1), "LONG");
+        var fixed = Set.of(priorLong);
+        var holidays = Set.of(planningDay);
+        var planner = new CpSatPlanner();
+        var duration = Duration.ofSeconds(5);
+
+        var optional = new PlanningProblem(MONTH, ZONE, officeOff, staff, catalog, holidays, Set.of(), fixed, fixed);
+        var result = planner.solveForCalendar(optional, duration, REST);
+        assertEquals(CpSolverStatus.OPTIMAL, result.status());
+        assertTrue(result.placements().isEmpty());
+
+        var required = new PlanningProblem(MONTH, ZONE, officeOn, staff, catalog, holidays, Set.of(), fixed, fixed);
+        assertEquals(CpSolverStatus.INFEASIBLE, planner.solveForCalendar(required, duration, REST).status());
+
+        var conflicting = new PlanningProblem(MONTH, ZONE, officeOff, staff, catalog, holidays, Set.of(),
+                Set.of(priorLong, new Placement("E0", planningDay.plusDays(1), "DAY")), fixed);
+        assertEquals(CpSolverStatus.INFEASIBLE, planner.solveForCalendar(conflicting, duration, REST).status());
+    }
+
     private static PlanningProblem scenario() {
         // The general counter includes any shift flagged for that period, including standby.
         Map<Period, Integer> staffing = Map.of(Period.DAY, 1, Period.NIGHT, 2);

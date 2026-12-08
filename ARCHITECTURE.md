@@ -141,6 +141,7 @@ erDiagram
 | `DELETE /assignments/month` | Displayed `year` and `month` | Number of deleted assignment rows, or `400` for an invalid month. |
 | `GET /schedule-planning/preview` | Visible `year` and `month` | JSON containing year, month, skipped-day count and suggested rows. |
 | `POST /schedule-planning/apply` | The preview JSON | `204` after an atomic insert, `409` if the proposal has changed or `400` for invalid input. |
+| `POST /planning-profiles` | URL-encoded profile draft, including switch states and inactive group values | With `Accept: application/json`, `200` with the redirect destination or `400` with the validation errors. The traditional form response uses a redirect and flash message. |
 | `POST /special-days/toggle-holiday` | JSON `date` | Text `OK` after persistence. |
 | `POST /employees`, `/employees/update` | Form `name`, `vacationHours`, optional repeated `selectedSkills`, plus `id` for update | Management redirect with flash feedback. |
 | `POST /employees/delete` | Form `id` | Management redirect with flash feedback. |
@@ -221,10 +222,11 @@ The project has no application-level authentication, authorization or configured
 ## Team planning configuration
 
 - `PlanningTeam` groups employees for automatic planning. Membership is optional for existing employees.
-- `TeamRuleProfile` belongs to one team. Its embedded `PlanningRules` store general day/night and daily office staffing minimums, elapsed rest, after-shift rest and Sunday rest. After-shift and Sunday rules can be disabled, required or weighted preferences.
+- `TeamRuleProfile` belongs to one team. Embedded `PlanningRules` hold typed scalar settings. Collection tables hold skill coverage, monthly shift caps, shift selections and disabled rule groups. After-shift and Sunday rules retain their off, required and weighted preference modes.
+- Hibernate adds `team_rule_profile_disabled_groups` with a profile foreign key and unique profile/group pair. Group IDs are stored by enum name. A profile with no rows in this table keeps its existing behavior, including the individual meaning of blank fields and zeroes.
 - An employee's selected shift IDs and standby eligibility are separate from their skills. They do not change manual assignment permissions.
 - Hibernate adds the team, profile and shift ID collection tables plus nullable employee planning fields. Existing employees remain unassigned to a planning team until configured.
-- The management page uses `GET /manage?section=profiles` and form posts to `/planning-teams` and `/planning-profiles`. Employee forms persist membership and eligibility through the existing endpoints.
+- The management page uses `GET /manage?section=profiles`. [The profile editor script](src/main/resources/static/planning-profile-editor.js) posts the draft to `/planning-profiles` and keeps the inputs in the DOM until a successful response. [PlanningProfileForm](src/main/java/com/pufi/scheduler/planning/PlanningProfileForm.java) binds the draft and keeps the prior typed value if an inactive field cannot be converted. [PlanningProfileValidation](src/main/java/com/pufi/scheduler/planning/PlanningProfileValidation.java) collects configuration errors and the controller logs their fields and reasons. A valid update saves settings and switches together in one transaction. See [BR-050 and BR-051](BUSINESS_RULES.md#br-050--activate-rule-groups-per-profile).
 
 ## Team planning request flow
 
@@ -248,7 +250,7 @@ sequenceDiagram
     end
 ```
 
-- [TeamPlanningInput](src/main/java/com/pufi/scheduler/planning/TeamPlanningInput.java) maps persisted settings and shift details to the engine. A configured team's employees and adjacent fixed assignments are inputs to the solver. The engine is shared with the separate acceptance project.
+- [TeamPlanningInput](src/main/java/com/pufi/scheduler/planning/TeamPlanningInput.java) maps active settings and shift details to the engine. It removes disabled constraints, objective weights and shift references from the effective input used for both preview and acceptance. A configured team's employees and adjacent fixed assignments are inputs to the solver. The engine is shared with the separate acceptance project.
 - [TeamSchedulePlanningService](src/main/java/com/pufi/scheduler/planning/TeamSchedulePlanningService.java) creates a read-only snapshot and constrains two-day rest using the same duration check as manual scheduling. A timed shift needs start and end times and the applicable work or standby accounting. The planning zone defaults to `Europe/Budapest` and can be overridden with `scheduler.planning.zone`.
 - One pending team preview is retained per HTTP session. The client sends its token only. On acceptance, the service locks the profile, then shift types and employees in ID order, compares the planning inputs with the preview, and inserts the new assignments in one transaction. Closing the preview performs no database write. A subsequent preview replaces the session's pending selection.
 - An infeasible result reports that the inputs and mandatory rules have no joint solution. If eligible shift choices and fixed assignments prove a staffing shortage, it also shows the first affected date, rule and staffing counts. If fixed rows exceed a monthly cap, the preview exposes the employee and totals. Other infeasible cases can use a separate objective-free CP-SAT diagnostic pass with rule-group assumptions and a one-second solver limit. The general message remains available when this pass yields no labelled conflict. A time-limited solve can return a feasible plan or end without a solution. Team membership insertions and special-day changes remain outside the assignment lock protocol.

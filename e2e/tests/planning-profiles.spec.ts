@@ -188,6 +188,9 @@ test('shows simultaneous field errors in the new profile and retains the complet
   await holidayStandby.getByRole('spinbutton', { name: 'Nappal' }).fill('2');
   const target = draft.getByLabel('Irodai cél százalékban');
   const tolerance = draft.getByLabel('Megengedett eltérés lefelé százalékpontban');
+  const skill = draft.getByRole('group', { name: 'A', exact: true })
+    .getByRole('spinbutton', { name: 'Napi minimum', exact: true });
+  await skill.fill('1001');
   await target.fill('50');
   await tolerance.fill('60');
   await draft.getByRole('button', { name: 'Mentés' }).click();
@@ -195,15 +198,19 @@ test('shows simultaneous field errors in the new profile and retains the complet
   const summary = draft.getByRole('region', { name: 'A szabályprofil nem menthető' });
   await expect(summary).toBeVisible();
   await expect(summary).toHaveCSS('background-color', 'rgb(48, 30, 51)');
-  await expect(summary.getByRole('status')).toHaveText('2 konfigurációs hiba található.');
+  await expect(summary.getByRole('status')).toHaveText('3 konfigurációs hiba található.');
   await expect(summary.getByRole('listitem').filter({ hasText: 'Havi irodai arány' })).toContainText('60');
   await expect(summary.getByRole('listitem').filter({ hasText: 'Készenléti minimum ünnepnapon' })).toContainText('2');
+  const skillError = summary.getByRole('listitem').filter({ hasText: 'Készséglefedettség' });
+  await expect(skillError.getByRole('button', { name: 'A – Napi készségminimum' })).toBeVisible();
+  await expect(skillError).toContainText('1001');
   await expect(target).toHaveAttribute('aria-invalid', 'true');
   await expect(holidayStandby).toHaveAttribute('data-profile-invalid', '');
   await expect(holidayStandby).toHaveCSS('border-top-color', 'rgb(255, 177, 203)');
   await summary.getByRole('button', { name: 'Irodai cél százalékban' }).click();
   await expect(target).toBeFocused();
   await expect(tolerance).toHaveValue('60');
+  await expect(skill).toHaveValue('1001');
   await expect(draft.getByLabel('Profilnév')).toHaveValue('Multiple profile errors');
   await expect(draft.getByRole('combobox', { name: 'Csapat', exact: true })).not.toHaveValue('');
   await expect(standby.getByRole('checkbox', { name: shift })).toBeChecked();
@@ -211,6 +218,7 @@ test('shows simultaneous field errors in the new profile and retains the complet
   await expect(page.getByRole('button', { name: 'Multiple profile errors' })).toHaveCount(0);
 
   await tolerance.fill('10');
+  await skill.fill('1');
   await holidayStandby.getByRole('checkbox', { name: shift }).check();
   await saveAndReload(page, draft);
   await expect(page.getByRole('button', { name: 'Multiple profile errors' })).toBeVisible();

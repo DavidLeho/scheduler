@@ -7,6 +7,8 @@ import com.pufi.scheduler.EmployeeRepository;
 import com.pufi.scheduler.ShiftType;
 import com.pufi.scheduler.ShiftPlanningDetails;
 import com.jayway.jsonpath.JsonPath;
+import jakarta.servlet.ServletException;
+import java.sql.SQLException;
 import java.time.LocalTime;
 import java.util.Set;
 import java.util.UUID;
@@ -20,6 +22,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
@@ -28,6 +31,8 @@ import org.springframework.web.context.WebApplicationContext;
 
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -209,6 +214,69 @@ class SchedulePlanningIntegrationTests {
                 .andExpect(jsonPath("$.errors[0].fields[0].group").value("Heti pihenő"))
                 .andExpect(jsonPath("$.errors[0].fields[1].group").value("Irodai minimumlétszám"));
         mvc.perform(form.param("disabledGroups", "OFFICE_STAFFING")).andExpect(status().isOk());
+    }
+
+    @Test
+    void rollsBackTheProfileWhenWritingDisabledGroupsFails() throws Exception {
+        var team = teams.save(new PlanningTeam("Transaction failure fixture"));
+        mvc.perform(groupSwitchForm(team)).andExpect(status().is3xxRedirection());
+        var profiles = context.getBean(TeamRuleProfileRepository.class);
+        var original = profiles.findAllByOrderByTeamNameAscNameAsc().stream()
+                .filter(row -> row.getTeam().getId().equals(team.getId())).findFirst().orElseThrow();
+        long id = original.getId();
+
+        jdbc.execute("""
+                alter table team_rule_profile_disabled_groups
+                add constraint test_profile_save_failure check (profile_id <> %d or rule_group <> 'OFFICE_STAFFING')
+                """.formatted(id));
+        try {
+            var failure = assertThrows(ServletException.class, () -> mvc.perform(post("/planning-profiles")
+                    .param("id", Long.toString(id)).param("teamId", team.getId().toString())
+                    .param("year", "2031").param("month", "4").param("name", "Profile update to roll back")
+                    .param("weekdayDay", "5").param("calendarRestMode", "OFF").param("sundayRestMode", "OFF")
+                    .param("ruleGroupsSubmitted", "true").param("disabledGroups", "OFFICE_STAFFING")));
+            var sqlFailure = assertInstanceOf(SQLException.class, NestedExceptionUtils.getMostSpecificCause(failure));
+            assertEquals("23513", sqlFailure.getSQLState());
+        } finally {
+            jdbc.execute("alter table team_rule_profile_disabled_groups drop constraint test_profile_save_failure");
+        }
+
+        var saved = profiles.findById(id).orElseThrow();
+        assertEquals(original.getName(), saved.getName());
+        assertEquals(original.getRules(), saved.getRules());
+        assertEquals(original.getVersion(), saved.getVersion());
+        assertEquals(List.of(), storedDisabledGroups(id));
+    }
+
+    @Test
+    void disablingAGroupInvalidatesAnExistingTeamPreview() throws Exception {
+        var team = teams.save(new PlanningTeam("Stale group preview fixture"));
+        var shift = new ShiftType("STALE8", 8, false, false, false, "");
+        shift.setPlanningDetails(new ShiftPlanningDetails(LocalTime.of(8, 0), LocalTime.of(16, 0),
+                false, 8.0, null, true, false));
+        shift = shiftTypes.save(shift);
+        var employee = new Employee("Stale group preview employee", List.of(), 0);
+        employee.configurePlanning(team, Set.of(shift.getId()), false);
+        employees.save(employee);
+
+        var form = post("/planning-profiles").param("teamId", team.getId().toString())
+                .param("year", "2041").param("month", "1").param("name", "Preview profile")
+                .param("holidayDay", "1").param("holidayOverridesWeekend", "true")
+                .param("calendarRestMode", "OFF").param("sundayRestMode", "OFF");
+        mvc.perform(form).andExpect(status().is3xxRedirection());
+        var profile = context.getBean(TeamRuleProfileRepository.class).findAllByOrderByTeamNameAscNameAsc().stream()
+                .filter(row -> row.getTeam().getId().equals(team.getId())).findFirst().orElseThrow();
+        var response = mvc.perform(get("/schedule-planning/team-preview").param("year", "2041").param("month", "1")
+                        .param("teamId", team.getId().toString()).param("profileId", profile.getId().toString()))
+                .andExpect(jsonPath("$.suggestions[0].date").value("2041-01-01")).andReturn();
+        String token = JsonPath.read(response.getResponse().getContentAsString(), "$.token");
+        mvc.perform(form.param("id", profile.getId().toString()).param("ruleGroupsSubmitted", "true")
+                        .param("disabledGroups", "STAFFING"))
+                .andExpect(status().is3xxRedirection());
+        mvc.perform(post("/schedule-planning/team-apply").session((MockHttpSession) response.getRequest().getSession(false))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"" + token + "\"}"))
+                .andExpect(status().isConflict());
+        assertEquals(0, forMonth(YearMonth.of(2041, 1)).size());
     }
 
     @Test
