@@ -21,7 +21,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.web.context.WebApplicationContext;
 
 import static org.hamcrest.Matchers.not;
@@ -51,6 +53,9 @@ class SchedulePlanningIntegrationTests {
     @Autowired
     private PlanningTeamRepository teams;
 
+    @Autowired
+    private JdbcTemplate jdbc;
+
     private MockMvc mvc;
     private Employee firstEmployee;
 
@@ -58,6 +63,42 @@ class SchedulePlanningIntegrationTests {
     void setUp() {
         mvc = webAppContextSetup(context).build();
         firstEmployee = employees.findAll().stream().min(Comparator.comparing(Employee::getId)).orElseThrow();
+    }
+
+    @Test
+    void storesGroupSwitchesWithoutChangingTheStoredRuleValues() throws Exception {
+        var team = teams.save(new PlanningTeam("Group switch fixture"));
+        mvc.perform(groupSwitchForm(team)).andExpect(status().is3xxRedirection());
+
+        var profiles = context.getBean(TeamRuleProfileRepository.class);
+        var original = profiles.findAllByOrderByTeamNameAscNameAsc().stream()
+                .filter(profile -> profile.getName().equals("Group switches")).findFirst().orElseThrow();
+        long id = original.getId();
+        assertEquals(List.of(), storedDisabledGroups(id));
+
+        mvc.perform(groupSwitchForm(team).param("id", Long.toString(id)).param("ruleGroupsSubmitted", "true")
+                        .param("disabledGroups", "STAFFING", "WEEKLY_REST"))
+                .andExpect(status().is3xxRedirection());
+        assertEquals(List.of("STAFFING", "WEEKLY_REST"), storedDisabledGroups(id));
+        assertEquals(original.getRules(), profiles.findById(id).orElseThrow().getRules());
+
+        mvc.perform(groupSwitchForm(team).param("id", Long.toString(id)).param("ruleGroupsSubmitted", "true"))
+                .andExpect(status().is3xxRedirection());
+        assertEquals(List.of(), storedDisabledGroups(id));
+        assertEquals(original.getRules(), profiles.findById(id).orElseThrow().getRules());
+    }
+
+    private MockHttpServletRequestBuilder groupSwitchForm(PlanningTeam team) {
+        return post("/planning-profiles").param("teamId", team.getId().toString())
+                .param("year", "2031").param("month", "4").param("name", "Group switches")
+                .param("weekdayDay", "2").param("calendarRestMode", "OFF").param("sundayRestMode", "OFF");
+    }
+
+    private List<String> storedDisabledGroups(long profileId) {
+        return jdbc.queryForList("""
+                select rule_group from team_rule_profile_disabled_groups
+                where profile_id = ? order by rule_group
+                """, String.class, profileId);
     }
 
     @Test

@@ -57,6 +57,8 @@ public class TeamPlanningManagementController {
                               @RequestParam(required = false) Set<Long> weekdayStandbyShiftIds,
                               @RequestParam(required = false) Set<Long> weekendStandbyShiftIds,
                               @RequestParam(required = false) Set<Long> holidayStandbyShiftIds,
+                              @RequestParam(required = false) Set<PlanningRuleGroup> disabledGroups,
+                              @RequestParam(defaultValue = "false") boolean ruleGroupsSubmitted,
                               @RequestParam int year, @RequestParam int month, RedirectAttributes redirect) {
         PlanningTeam team = teams.findById(teamId).orElse(null);
         String cleaned = name.strip();
@@ -97,6 +99,9 @@ public class TeamPlanningManagementController {
             profile.configureSkillMinimums(skillCoverage);
         }
         profile.configureStandby(weekdayStandby, weekendStandby, holidayStandby);
+        if (ruleGroupsSubmitted) {
+            profile.configureDisabledGroups(disabledGroups == null ? Set.of() : disabledGroups);
+        }
         if (monthlyShiftLimitsSubmitted || monthlyShiftLimits.limits() != null) {
             profile.configureMonthlyShiftLimits(limits);
         }

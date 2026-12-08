@@ -5,6 +5,8 @@ import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -37,6 +39,14 @@ public class TeamRuleProfile {
 
     @Embedded
     private PlanningRules rules;
+
+    // Profiles created before group switches have no rows and retain their original behavior.
+    @ElementCollection
+    @CollectionTable(name = "team_rule_profile_disabled_groups", joinColumns = @JoinColumn(name = "profile_id"),
+            uniqueConstraints = @UniqueConstraint(columnNames = {"profile_id", "rule_group"}))
+    @Enumerated(EnumType.STRING)
+    @Column(name = "rule_group", nullable = false)
+    private Set<PlanningRuleGroup> disabledGroups = new HashSet<>();
 
     @ElementCollection
     private Set<Long> restTriggerShiftIds = new HashSet<>();
@@ -112,4 +122,11 @@ public class TeamRuleProfile {
     public PlanningRules getRules() { return rules; }
 
     public Set<Long> getRestTriggerShiftIds() { return restTriggerShiftIds; }
+
+    public Set<PlanningRuleGroup> getDisabledGroups() { return Set.copyOf(disabledGroups); }
+
+    public void configureDisabledGroups(Set<PlanningRuleGroup> groups) {
+        disabledGroups.retainAll(groups);
+        disabledGroups.addAll(groups);
+    }
 }
