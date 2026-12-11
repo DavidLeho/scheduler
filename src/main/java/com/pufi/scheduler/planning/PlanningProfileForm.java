@@ -1,6 +1,8 @@
 package com.pufi.scheduler.planning;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -49,6 +51,9 @@ final class PlanningProfileForm {
         binder.construct(new DataBinder.ValueResolver() {
             @Override
             public Object resolveValue(String name, Class<?> type) {
+                if (name.equals("elapsedRestMinutes") && request.getParameter("elapsedRestHours") != null) {
+                    return elapsedRestMinutes(previous);
+                }
                 Object value = submitted.resolveValue(name, type);
                 if (value != null && CONVERSION.canConvert(value.getClass(), type)) {
                     try {
@@ -70,6 +75,31 @@ final class PlanningProfileForm {
         });
         bindingErrors(binder.getBindingResult());
         return (PlanningRules) binder.getTarget();
+    }
+
+    private Integer elapsedRestMinutes(PlanningRules previous) {
+        String field = "elapsedRestHours";
+        String value = request.getParameter(field);
+        if (value.isBlank()) return null;
+        try {
+            BigDecimal hours = new BigDecimal(value.strip().replace(',', '.'));
+            if (active(field) && (hours.signum() < 0 || hours.compareTo(BigDecimal.valueOf(24)) > 0)) {
+                invalid(field, "Az érték 0 és 24 óra közé essen.");
+                return null;
+            }
+            BigDecimal minutes = hours.multiply(BigDecimal.valueOf(60));
+            if (minutes.abs().compareTo(new BigDecimal("0.5")) < 0) return 0;
+            if (minutes.abs().compareTo(BigDecimal.valueOf(1L + Integer.MAX_VALUE)) > 0) {
+                throw new ArithmeticException("Rest duration does not fit in whole minutes");
+            }
+            return minutes.setScale(0, RoundingMode.HALF_UP).intValueExact();
+        } catch (NumberFormatException | ArithmeticException invalid) {
+            if (active(field)) {
+                invalid(field, "Órában adj meg számot, például 11,5.");
+                return null;
+            }
+            return previous == null ? null : previous.elapsedRestMinutes();
+        }
     }
 
     void bindingErrors(BindingResult binding) {

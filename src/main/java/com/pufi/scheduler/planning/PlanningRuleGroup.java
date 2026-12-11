@@ -14,7 +14,7 @@ public enum PlanningRuleGroup {
     WEEKLY_WORK_HOURS("Heti munkaidőkeret", "averageWeeklyWorkHours", "elevatedAverageWeeklyWorkHours"),
     MAXIMUM_SHIFT_LENGTH("Maximális műszakhossz", "maximumShiftHours"),
     MONTHLY_SHIFT_LIMITS("Havi műszakdarab-korlát", "limits"),
-    ELAPSED_REST("Műszakok közötti pihenő", "elapsedRestMinutes"),
+    ELAPSED_REST("Műszakok közötti pihenő", "elapsedRestMinutes", "elapsedRestHours"),
     CONSECUTIVE_REST("Gördülő pihenőkorlát", "consecutiveRestMinimumHours"),
     WEEKLY_REST("Heti pihenő", "restAccounting", "minimumRestDaysPerWeek", "minimumRestDaysPerMonth", "standbyCountsAsRestDay", "vacationCountsAsRestDay", "minimumWeeklyRestHours", "averageWeeklyRestHours", "standbyInterruptsWeeklyRest"),
     CALENDAR_REST("Pihenőnapok kijelölt műszakok után", "calendarRestMode", "calendarRestDays", "calendarRestWeight", "calendarRestBlocksStandby", "restTriggerShiftIds"),

@@ -3,6 +3,8 @@ package com.pufi.scheduler.planning;
 import jakarta.persistence.Embeddable;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
 
@@ -48,6 +50,13 @@ public record PlanningRules(Integer weekdayDay, Integer weekdayNight, Integer we
 
     boolean countsRestDays() {
         return restAccounting == RestAccounting.DAYS;
+    }
+
+    public String elapsedRestHours() {
+        if (elapsedRestMinutes == null) return "";
+        // Two decimal places are sufficient to round-trip every whole minute.
+        return BigDecimal.valueOf(elapsedRestMinutes).divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP)
+                .stripTrailingZeros().toPlainString();
     }
 
     YearMonth weeklyAnchor() {

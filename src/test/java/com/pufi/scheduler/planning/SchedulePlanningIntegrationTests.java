@@ -77,7 +77,7 @@ class SchedulePlanningIntegrationTests {
 
         var profiles = context.getBean(TeamRuleProfileRepository.class);
         var original = profiles.findAllByOrderByTeamNameAscNameAsc().stream()
-                .filter(profile -> profile.getName().equals("Group switches")).findFirst().orElseThrow();
+                .filter(profile -> profile.getTeam().getId().equals(team.getId())).findFirst().orElseThrow();
         long id = original.getId();
         assertEquals(List.of(), storedDisabledGroups(id));
 
@@ -97,6 +97,33 @@ class SchedulePlanningIntegrationTests {
         return post("/planning-profiles").param("teamId", team.getId().toString())
                 .param("year", "2031").param("month", "4").param("name", "Group switches")
                 .param("weekdayDay", "2").param("calendarRestMode", "OFF").param("sundayRestMode", "OFF");
+    }
+
+    @Test
+    void roundTripsLegacyRestMinutesThroughHoursAndRejectsHoursAboveTheLimit() throws Exception {
+        var team = teams.save(new PlanningTeam("Elapsed rest units fixture"));
+        mvc.perform(groupSwitchForm(team).param("elapsedRestMinutes", "661"))
+                .andExpect(status().is3xxRedirection());
+        var profiles = context.getBean(TeamRuleProfileRepository.class);
+        var profile = profiles.findAllByOrderByTeamNameAscNameAsc().stream()
+                .filter(row -> row.getTeam().getId().equals(team.getId())).findFirst().orElseThrow();
+        assertEquals("11.02", profile.getRules().elapsedRestHours());
+        String id = profile.getId().toString();
+        mvc.perform(groupSwitchForm(team).param("id", id).param("elapsedRestHours", "11,02").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk());
+        assertEquals(661, profiles.findById(profile.getId()).orElseThrow().getRules().elapsedRestMinutes());
+
+        mvc.perform(groupSwitchForm(team).param("id", id).param("elapsedRestHours", "24.001").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].fields[0].name").value("elapsedRestHours"))
+                .andExpect(jsonPath("$.errors[0].fields[0].values[0]").value("24.001"));
+        assertEquals(661, profiles.findById(profile.getId()).orElseThrow().getRules().elapsedRestMinutes());
+
+        mvc.perform(groupSwitchForm(team).param("id", id).param("elapsedRestHours", "24").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk());
+        var maximum = profiles.findById(profile.getId()).orElseThrow().getRules();
+        assertEquals(1440, maximum.elapsedRestMinutes());
+        assertEquals("24", maximum.elapsedRestHours());
     }
 
     private List<String> storedDisabledGroups(long profileId) {

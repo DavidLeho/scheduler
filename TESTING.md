@@ -1,6 +1,6 @@
 # Testing and QA
 
-The project has 27 JUnit Jupiter tests across four classes in the Spring application, 32 CP-SAT acceptance tests in the separate pilot, and 27 Playwright Chromium tests. See [Business rules](BUSINESS_RULES.md) for rule identifiers and [Architecture](ARCHITECTURE.md) for the HTTP and persistence flow.
+The project has 28 JUnit Jupiter tests across four classes in the Spring application, 32 CP-SAT acceptance tests in the separate pilot, and 27 Playwright Chromium tests. See [Business rules](BUSINESS_RULES.md) for rule identifiers and [Architecture](ARCHITECTURE.md) for the HTTP and persistence flow.
 
 ## Execution
 

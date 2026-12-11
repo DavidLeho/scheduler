@@ -173,7 +173,9 @@
               th:attr="data-rule-group=${group.name()},aria-labelledby=|${editorKey}-${group.name()}|"
               th:disabled="${disabledGroups.contains(group)}">
       <legend th:replace="~{planning-profiles :: ruleLegend(${group}, ${editorKey}, ${disabledGroups})}"></legend>
-        <label>Minimum percben<input type="number" name="elapsedRestMinutes" min="0" max="1440" th:value="${rules == null ? null : rules.elapsedRestMinutes()}"></label>
+      <label>Minimum órában<input type="number" name="elapsedRestHours" min="0" max="24" step="any"
+                                 th:value="${rules?.elapsedRestHours()}"></label>
+      <p class="manage-editor-wide">Tört óra is megadható. A rendszer a legközelebbi egész percre kerekít.</p>
     </fieldset>
     <fieldset class="manage-editor-group profile-rule-group"
               th:with="group=${T(com.pufi.scheduler.planning.PlanningRuleGroup).MAXIMUM_SHIFT_LENGTH}"

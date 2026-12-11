@@ -42,6 +42,7 @@ final class PlanningProfileValidation {
             Map.entry("maximumShiftHours", "Maximális névleges műszakhossz"),
             Map.entry("limits", "Havi műszakdarab-maximum"),
             Map.entry("elapsedRestMinutes", "Minimum percben"),
+            Map.entry("elapsedRestHours", "Minimum órában"),
             Map.entry("consecutiveRestMinimumHours", "Két egymást követő pihenő minimuma"),
             Map.entry("restAccounting", "Pihenő elszámolási módja"),
             Map.entry("minimumRestDaysPerWeek", "Heti pihenőnapok minimuma"),
